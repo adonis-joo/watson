@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hyKnIFNK9tgFV1BJpF1lAWVtu004t/gLrAoEPUxWs20='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NnS6P/pE75o6lUf40234cnfYvzX7kIIayfxQg4zOosA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="color-scheme" content="light dark">
@@ -574,7 +574,7 @@ const WatsonLock = (() => {
     let d = null;
     try {
       if (window.WatsonSupabase && window.WATSON_CONFIG && window.WATSON_CONFIG.publishableKey) {
-        d = await WatsonSupabase.load();
+        d = await WatsonSupabase.loadOwner();
       } else {
         const r = await fetch('data.json', { cache: 'no-store' });
         if (!r.ok) throw new Error('HTTP ' + r.status);
