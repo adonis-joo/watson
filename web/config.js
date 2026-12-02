@@ -2,5 +2,5 @@
 // 절대 넣지 말 것: secret / service_role 키, CRON_SECRET, OWNER_TOKEN, COMPANY_TOKEN, VAPID 개인 열쇠
 window.WATSON_CONFIG = {
 supabaseUrl: 'https://zyoznyebczkdhycdqsgr.supabase.co',
-publishableKey: '',
+publishableKey: 'sb_publishable_EYtZb9cwPJHvNn-lVRMNTg_7MpUdQ-b',
 };
