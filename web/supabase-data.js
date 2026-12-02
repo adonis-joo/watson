@@ -1,5 +1,6 @@
 // 왓슨 개인 페이지 ↔ Supabase 연결 파일 (작은 연결 파일, 외부 라이브러리 없음)
 // - data.json 대신 Supabase 공개 보기(web_public)를 공개 키(publishable/anon)로 읽어 data.json 과 같은 모양으로 돌려줍니다.
+// - 주인 화면(loadOwner): 비밀번호만 입력 → Supabase 로그인 → web_owner 보기(로그인한 주인만)를 읽습니다.
 // - 공개 보기에는 public 항목만 있습니다. 잠금·비공개·회의·돈·지운 것 메모는 여기로 오지 않습니다.
 // - 설정은 web/config.js 의 window.WATSON_CONFIG = { supabaseUrl, publishableKey } (공개돼도 되는 값만)
 // - 웹 푸시 켜기(enablePush)와 버튼 응답(ack)도 여기 있습니다. 주인 열쇠는 저장하지 않고 한 번만 씁니다.
@@ -132,5 +133,186 @@
     return r.json();
   }
 
-  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack };
+  // ---------- 주인 화면: 비밀번호만 입력하는 로그인 ----------
+  // - 아이디는 고정(config.js 의 ownerEmail, 기본 owner@watson.local)이라 화면에는 비밀번호 칸만 있습니다.
+  // - Supabase 로그인(Auth)으로 로그인 표를 받아 web_owner 보기를 읽습니다. 로그인 전에는 어떤 기록도 읽지 않습니다.
+  // - 로그인 표는 이 탭에만(sessionStorage) 둡니다. 탭을 닫으면 다시 비밀번호를 칩니다. 비밀번호 자체는 저장하지 않습니다.
+  const SESSION_KEY = 'watson_owner_session';
+  const ownerEmail = (cfg) => cfg.ownerEmail || 'owner@watson.local';
+  const authBase = (cfg) => `${cfg.supabaseUrl.replace(/\/$/, '')}/auth/v1`;
+
+  function readSession() {
+    try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
+  }
+  function saveSession(s) {
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at })); } catch { /* 저장 못 해도 이번 화면은 됨 */ }
+  }
+  function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* 없음 */ } }
+
+  async function authToken(cfg, fetchImpl, grant, body) {
+    const r = await fetchImpl(`${authBase(cfg)}/token?grant_type=${grant}`, {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: cfg.publishableKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error_description || j.msg || j.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
+    if (!j.expires_at) j.expires_at = Math.floor(Date.now() / 1000) + (j.expires_in || 3600);
+    return j;
+  }
+
+  async function login(password, cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch.bind(globalThis)) {
+    const s = await authToken(cfg, fetchImpl, 'password', { email: ownerEmail(cfg), password });
+    saveSession(s);
+    return s;
+  }
+
+  // 쓸 수 있는 로그인 표 (곧 끝나면 새로 받음). 없으면 null
+  async function validSession(cfg, fetchImpl) {
+    const s = readSession();
+    if (!s || !s.access_token) return null;
+    if (s.expires_at - 60 > Date.now() / 1000) return s;
+    try { const n = await authToken(cfg, fetchImpl, 'refresh_token', { refresh_token: s.refresh_token }); saveSession(n); return n; }
+    catch { clearSession(); return null; }
+  }
+
+  async function ownerView(cfg, fetchImpl, token, name, query) {
+    const url = `${cfg.supabaseUrl.replace(/\/$/, '')}/rest/v1/${name}?${query}`;
+    const r = await fetchImpl(url, { cache: 'no-store', headers: { apikey: cfg.publishableKey, Authorization: `Bearer ${token}`, 'Accept-Profile': 'web_owner' } });
+    if (r.status === 401 || r.status === 403) { const e = new Error('로그인이 끝났습니다'); e.status = 401; throw e; }
+    if (!r.ok) throw new Error(`${name} 읽기 실패 ${r.status}`);
+    return r.json();
+  }
+
+  async function loadOwnerData(cfg, fetchImpl, token, now = new Date()) {
+    const today = kst(now.toISOString()).date;
+    const [tasks, events, memos, people, study, ideas, items, links] = await Promise.all([
+      ownerView(cfg, fetchImpl, token, 'tasks', 'select=id,area,title,status,due_at&order=due_at.asc.nullslast&limit=200'),
+      ownerView(cfg, fetchImpl, token, 'events', `select=id,area,title,starts_at,ends_at,all_day,status&starts_at=gte.${encodeURIComponent(dayStart(today))}&starts_at=lt.${encodeURIComponent(dayStart(today, 2))}&order=starts_at.asc`),
+      ownerView(cfg, fetchImpl, token, 'memos', 'select=id,area,title,body,memo_kind,created_at&order=created_at.desc&limit=50'),
+      ownerView(cfg, fetchImpl, token, 'people', 'select=id,display_name&order=display_name.asc&limit=100'),
+      ownerView(cfg, fetchImpl, token, 'study', 'select=id,area,kind,title,status,progress_pct,due_at,finished_at&limit=100'),
+      ownerView(cfg, fetchImpl, token, 'ideas', 'select=id,area,title&limit=100'),
+      ownerView(cfg, fetchImpl, token, 'items', 'select=item_table,id,label&limit=500'),
+      ownerView(cfg, fetchImpl, token, 'links', 'select=from_id,to_id,relation&limit=300'),
+    ]);
+    let status = null;
+    try {
+      const r = await fetchImpl(`${cfg.supabaseUrl.replace(/\/$/, '')}/functions/v1/public`, { cache: 'no-store' });
+      if (r.ok) status = await r.json();
+    } catch { /* 상태는 없어도 그림 */ }
+    const d = toPageData({ tasks, events, memos, people, study, ideas, items, links }, status, now);
+    d.meta.source = 'Supabase 주인 화면(web_owner)';
+    return d;
+  }
+
+  // 로그인 칸 (페이지 전체를 덮음). 로그인 전에는 페이지 내용이 보이지 않습니다.
+  let gate = null;
+  function showGate() {
+    if (gate) { gate.style.display = 'flex'; gate.querySelector('input[type=password]').focus(); return gate; }
+    const doc = globalThis.document;
+    gate = doc.createElement('div');
+    gate.id = 'watsonGate';
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-modal', 'true');
+    gate.setAttribute('aria-label', '왓슨 비밀번호');
+    gate.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#fff);color:var(--text,#111)';
+    const box = doc.createElement('form');
+    box.autocomplete = 'on';
+    box.style.cssText = 'width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px';
+    const title = doc.createElement('div');
+    title.textContent = '왓슨';
+    title.style.cssText = 'font-size:24px;font-weight:700;text-align:center;margin-bottom:4px';
+    const user = doc.createElement('input');
+    user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.value = ownerEmail(globalThis.WATSON_CONFIG || {});
+    user.readOnly = true; user.tabIndex = -1; user.setAttribute('aria-hidden', 'true');
+    user.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+    const pw = doc.createElement('input');
+    pw.type = 'password'; pw.name = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = '비밀번호'; pw.required = true;
+    pw.setAttribute('aria-label', '비밀번호');
+    pw.style.cssText = 'min-height:48px;padding:0 14px;font-size:16px;border:1px solid var(--line,#ccc);border-radius:12px;background:var(--surface,#fff);color:inherit';
+    const go = doc.createElement('button');
+    go.type = 'submit'; go.textContent = '열기';
+    go.style.cssText = 'min-height:48px;font-size:16px;font-weight:600;border:0;border-radius:12px;background:var(--accent,#2f5bd3);color:var(--on-accent,#fff);cursor:pointer';
+    const msg = doc.createElement('p');
+    msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    msg.style.cssText = 'min-height:20px;margin:0;font-size:14px;text-align:center;color:var(--muted,#666)';
+    box.append(title, user, pw, go, msg);
+    gate.append(box);
+    doc.body.append(gate);
+    pw.focus();
+    return gate;
+  }
+  function hideGate() { if (gate) { gate.style.display = 'none'; const pw = gate.querySelector('input[type=password]'); if (pw) pw.value = ''; } }
+
+  // 비밀번호를 받을 때까지 기다렸다가 로그인
+  function askPassword(cfg, fetchImpl, note) {
+    const g = showGate();
+    const form = g.querySelector('form');
+    const msg = g.querySelector('p');
+    const go = g.querySelector('button');
+    msg.textContent = note || '';
+    return new Promise((resolve) => {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const pw = form.password.value;
+        if (!pw) return;
+        go.disabled = true; msg.textContent = '확인하는 중입니다…';
+        try { resolve(await login(pw, cfg, fetchImpl)); }
+        catch (err) {
+          form.password.value = '';
+          msg.textContent = err.status === 400 ? '비밀번호가 맞지 않습니다.'
+            : err.status === 429 ? '너무 많이 시도했습니다. 잠시 뒤에 다시 해 주세요.'
+            : '연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.';
+        } finally { go.disabled = false; }
+      };
+    });
+  }
+
+  // 페이지 시작에서 부름: 로그인된 주인 데이터가 나올 때까지 돌려주지 않음(예시·빈 화면으로 새지 않게)
+  async function loadOwner(cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch.bind(globalThis)) {
+    if (!cfg || !cfg.supabaseUrl || !cfg.publishableKey) throw new Error('WATSON_CONFIG 가 없습니다 (web/config.js)');
+    let note = '';
+    for (;;) {
+      let s = await validSession(cfg, fetchImpl);
+      if (!s) s = await askPassword(cfg, fetchImpl, note);
+      try {
+        const d = await loadOwnerData(cfg, fetchImpl, s.access_token);
+        hideGate();
+        addLogoutButton(cfg, fetchImpl);
+        return d;
+      } catch (err) {
+        if (err.status === 401) { clearSession(); note = '다시 로그인해 주세요.'; continue; }
+        clearSession(); note = '기록을 읽지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+  }
+
+  async function logout(cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch.bind(globalThis)) {
+    const s = readSession();
+    clearSession();
+    if (s && s.access_token) {
+      try { await fetchImpl(`${authBase(cfg)}/logout`, { method: 'POST', headers: { apikey: cfg.publishableKey, Authorization: `Bearer ${s.access_token}` } }); } catch { /* 서버 쪽 끊기는 실패해도 이 탭에서는 지움 */ }
+    }
+    globalThis.location.reload();
+  }
+
+  function addLogoutButton(cfg, fetchImpl) {
+    const doc = globalThis.document;
+    if (doc.getElementById('logoutBtn')) return;
+    const row = doc.querySelector('.top-row');
+    if (!row) return;
+    const b = doc.createElement('button');
+    b.className = 'btn'; b.id = 'logoutBtn'; b.type = 'button'; b.textContent = '나가기';
+    b.addEventListener('click', () => logout(cfg, fetchImpl));
+    row.append(b);
+  }
+
+  // 키가 설정돼 있으면 페이지가 뜨자마자 로그인 칸으로 덮음
+  if (globalThis.document && globalThis.WATSON_CONFIG && globalThis.WATSON_CONFIG.publishableKey && !readSession()) {
+    if (globalThis.document.body) showGate();
+    else globalThis.document.addEventListener('DOMContentLoaded', showGate);
+  }
+
+  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack, login, loadOwner, logout };
 })();
