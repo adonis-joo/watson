@@ -1,0 +1,60 @@
+# 개인 페이지(web/ 폴더)를 깃허브 페이지로 올립니다. main 에 web/ 이 바뀌어 올라오면 자동으로 돕니다.
+# 처음 한 번: 저장소 Settings > Pages > Build and deployment > Source 를 "GitHub Actions" 로.
+# web/ 안의 파일은 모두 인터넷에 공개됩니다. 비밀값·시험 비밀번호·실제 개인 데이터는 넣지 않습니다(2번 단계가 검사).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 1. 저장소 받기
+        uses: actions/checkout@v6
+
+      - name: 2. 올리면 안 되는 것 검사
+        run: |
+          set -euo pipefail
+          test -f web/index.html || { echo "::error::web/index.html 이 없습니다"; exit 1; }
+          test -f web/config.js  || { echo "::error::web/config.js 가 없습니다 (config.example.js 를 복사해 채우기)"; exit 1; }
+          bad=0
+          # 새 형식 비밀 키, 옛 service_role 키(JWT 안의 글자), 개인 열쇠, 비밀값 대입
+          if grep -rIlE 'sb_secret_[A-Za-z0-9]|c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG|BEGIN [A-Z ]*PRIVATE KEY|(VAPID_PRIVATE_KEY|CRON_SECRET|OWNER_TOKEN|COMPANY_TOKEN) *[:=] *[^ <]' web/; then
+            echo "::error::web/ 에 비밀값처럼 보이는 글자가 있습니다"; bad=1
+          fi
+          if [ -f web/data.json ] && grep -q '"example": *true' web/data.json; then
+            echo "::error::예시 data.json(시험 비밀번호로 잠긴 문구 포함)은 올리지 않습니다"; bad=1
+          fi
+          if find web -name 'README*' -o -name '*.md' | grep -q .; then
+            echo "::error::web/ 에 설명서(.md)가 있습니다. 시험 비밀번호가 적혀 있을 수 있어 올리지 않습니다"; bad=1
+          fi
+          exit $bad
+
+      - name: 3. 페이지 설정
+        uses: actions/configure-pages@v5
+
+      - name: 4. web/ 폴더 묶기
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+
+      - name: 5. 올리기
+        id: deployment
+        uses: actions/deploy-pages@v4
