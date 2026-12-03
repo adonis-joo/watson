@@ -14,110 +14,154 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
+/* 왓슨 화면 — BOS(생산 현황) 화면 느낌: 연회색 바탕 · 흰 카드 · 알약 탭 · 상자형 목록 (2026-12-03) */
 :root{
-  --bg:#ffffff; --surface:#f6f7fb; --card:#ffffff; --line:#e3e5ee;
-  --text:#14161f; --muted:#5a5f73; --accent:#1d2bd8; --accent-soft:#eceeff; --on-accent:#ffffff;
-  --warn:#a3360f; --warn-soft:#fff1ea; --ok:#13703f;
-  --radius:14px; --tap:44px;
-  font-family:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --bg:#ffffff; --surface:#f2f4f6; --card:#ffffff; --line:#eaedf0; --line-strong:#cbd2da;
+  --text:#191f28; --muted:#4e5968; --faint:#8b95a1;
+  --accent:#005abe; --accent-soft:rgba(0,90,190,.08); --accent-line:rgba(0,90,190,.2); --on-accent:#ffffff;
+  --navy:#1f2d4d; --on-navy:#ffffff;
+  --warn:#c0392f; --warn-soft:#fdecea; --ok:#1d8a4e; --ok-soft:#e8f6ee;
+  --item:#f7f8fa;
+  --radius:16px; --tap:44px;
+  --shadow:0 1px 2px rgba(25,31,40,.04), 0 2px 8px rgba(25,31,40,.04);
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#11131a; --surface:#171a23; --card:#1c1f2a; --line:#2c3040;
-    --text:#eceef5; --muted:#a3a8bd; --accent:#8e97ff; --accent-soft:#252a52; --on-accent:#0c0e1a;
-    --warn:#ffab85; --warn-soft:#3a2219; --ok:#6fdc9e;
+    --bg:#15181e; --surface:#0f1115; --card:#1b1f26; --line:#2a2f38; --line-strong:#3a414d;
+    --text:#eef1f5; --muted:#aab3bf; --faint:#7d8794;
+    --accent:#5aa2ff; --accent-soft:rgba(90,162,255,.12); --accent-line:rgba(90,162,255,.3); --on-accent:#0b1220;
+    --navy:#e6ebf5; --on-navy:#141a26;
+    --warn:#ff8a7f; --warn-soft:#3a1f1d; --ok:#6fdc9e; --ok-soft:#173226;
+    --item:#222730;
+    --shadow:none;
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%; scroll-padding-top:128px}
-body{margin:0; background:var(--surface); color:var(--text); font-size:16px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere}
+html{-webkit-text-size-adjust:100%; scroll-padding-top:150px}
+body{margin:0; background:var(--surface); color:var(--text); font-size:15px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; letter-spacing:-.01em}
 button,input{font:inherit; color:inherit}
 a{color:var(--accent)}
-.wrap{max-width:640px; margin:0 auto; padding:0 16px}
+.wrap{max-width:760px; margin:0 auto; padding:0 16px}
 :focus-visible{outline:3px solid var(--accent); outline-offset:2px}
 
-/* 위쪽 막대 */
+/* 위쪽: 글자 로고 + 화면 고르기 + 알약 탭 줄 */
 .top{position:sticky; top:0; z-index:10; background:var(--bg); border-bottom:1px solid var(--line); padding-top:env(safe-area-inset-top)}
-.top-row{display:flex; align-items:center; gap:8px; min-height:56px}
-.brand{font-weight:700; font-size:19px; margin-right:auto; letter-spacing:-.01em}
-.brand small{font-weight:500; font-size:13px; color:var(--muted); margin-left:6px}
-.seg{display:flex; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px}
-.seg a{display:flex; align-items:center; min-height:var(--tap); padding:0 12px; border-radius:999px; text-decoration:none; color:var(--muted); font-size:14px; font-weight:500}
-.seg a[aria-current="page"]{background:var(--accent); color:var(--on-accent)}
-.btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--tap); min-width:var(--tap); padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); cursor:pointer; font-size:14px; font-weight:500}
-.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+.top-row{display:flex; align-items:center; gap:8px; min-height:60px}
+.brand{margin-right:auto; display:flex; align-items:center; gap:10px}
+.brand .mark{width:30px; height:30px; border-radius:9px; background:var(--navy); color:var(--on-navy); display:grid; place-items:center; font-weight:800; font-size:15px}
+.brand .word{display:flex; flex-direction:column; line-height:1.05}
+.brand .word b{font-weight:800; font-size:13px; letter-spacing:.42em; color:var(--navy)}
+.brand .word small{font-weight:600; font-size:10px; letter-spacing:.32em; color:var(--faint); margin-top:3px}
+.brand #viewName{display:none}
+.seg{display:flex; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:3px}
+.seg a{display:flex; align-items:center; min-height:36px; padding:0 12px; border-radius:999px; text-decoration:none; color:var(--muted); font-size:13px; font-weight:700}
+.seg a[aria-current="page"]{background:var(--navy); color:var(--on-navy)}
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; min-width:36px; padding:0 13px; border-radius:999px; border:1px solid var(--line-strong); background:var(--card); cursor:pointer; font-size:13px; font-weight:700; color:var(--muted)}
+.btn.primary{background:var(--navy); border-color:var(--navy); color:var(--on-navy)}
 .btn[disabled]{opacity:.6; cursor:wait}
-.nav{display:flex; gap:6px; overflow-x:auto; padding:0 0 8px; scrollbar-width:none}
+@media (pointer:coarse){ .btn, .seg a{min-height:var(--tap)} }
+.nav{display:flex; gap:6px; overflow-x:auto; padding:2px 0 12px; scrollbar-width:none}
 .nav::-webkit-scrollbar{display:none}
-.nav a{flex:none; display:flex; align-items:center; min-height:36px; padding:0 12px; border-radius:999px; background:var(--surface); color:var(--text); text-decoration:none; font-size:13px; border:1px solid var(--line)}
+.nav a{flex:none; display:flex; align-items:center; min-height:36px; padding:0 15px; border-radius:999px; background:var(--card); color:var(--muted); text-decoration:none; font-size:13px; font-weight:600; border:1px solid var(--line-strong)}
+.nav a:first-child{background:var(--navy); color:var(--on-navy); border-color:var(--navy); font-weight:700}
+.nav a:hover{border-color:var(--navy); color:var(--text)}
+.nav a:first-child:hover{color:var(--on-navy)}
 @media (pointer:coarse){ .nav a{min-height:var(--tap)} }
+
+/* 제목 줄 (BOS '생산 현황' 줄) */
+.pagebar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:18px 2px 2px}
+.pagebar h1{margin:0 auto 0 0; font-size:18px; font-weight:800; letter-spacing:-.02em}
+.updated{display:inline-flex; align-items:center; gap:6px; padding:5px 13px; border-radius:999px; background:var(--accent-soft); border:1px solid var(--accent-line); color:var(--accent); font-size:11px; font-weight:600}
+.updated::before{content:""; width:11px; height:11px; border:1.6px solid currentColor; border-radius:50%; box-sizing:border-box}
 
 /* 잠금 풀기 칸 */
 .unlock{display:none; padding:12px 0 14px; border-top:1px solid var(--line)}
 .unlock.open{display:block}
 .unlock form{display:flex; gap:8px}
-.unlock input[type=password]{flex:1; min-width:0; min-height:var(--tap); padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); font-size:16px}
-.unlock .hint{margin:8px 2px 0; font-size:13px; color:var(--muted)}
-.unlock .msg{margin:6px 2px 0; font-size:14px; font-weight:500}
+.unlock input[type=password]{flex:1; min-width:0; min-height:var(--tap); padding:0 14px; border:1px solid var(--line-strong); border-radius:12px; background:var(--card); font-size:16px}
+.unlock .hint{margin:8px 2px 0; font-size:12px; color:var(--muted)}
+.unlock .msg{margin:6px 2px 0; font-size:13px; font-weight:600}
 .msg.err{color:var(--warn)} .msg.ok{color:var(--ok)}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 
 /* 띠 */
-.banner{margin:12px 0 0; padding:10px 14px; border-radius:12px; background:var(--accent-soft); font-size:14px}
-.banner.warn{background:var(--warn-soft); color:var(--warn)}
+.banner{margin:12px 0 0; padding:10px 14px; border-radius:12px; background:var(--accent-soft); border:1px solid var(--accent-line); color:var(--accent); font-size:13px; font-weight:600}
+.banner.warn{background:var(--warn-soft); border-color:transparent; color:var(--warn)}
 
-/* 카드 */
-main{padding:8px 0 48px}
-section.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0}
-section.card > h2{margin:0 0 4px; font-size:18px; letter-spacing:-.01em}
-.sub{margin:0 0 12px; font-size:13px; color:var(--muted)}
-h3{font-size:15px; margin:14px 0 6px}
-ul.list{list-style:none; margin:0; padding:0}
-ul.list > li{padding:12px 0; border-top:1px solid var(--line)}
-ul.list > li:first-child{border-top:0; padding-top:4px}
-.row{display:flex; gap:10px; align-items:baseline}
-.time{flex:none; width:56px; font-variant-numeric:tabular-nums; font-weight:700; color:var(--accent); font-size:15px}
-.title{font-weight:500}
-.meta{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; font-size:13px; color:var(--muted); align-items:center}
-.tag{display:inline-flex; align-items:center; min-height:24px; padding:0 8px; border-radius:999px; background:var(--surface); border:1px solid var(--line); font-size:13px; color:var(--muted)}
-.tag.accent{background:var(--accent-soft); color:var(--accent); border-color:transparent; font-weight:500}
-.tag.warn{background:var(--warn-soft); color:var(--warn); border-color:transparent; font-weight:500}
-.note{margin-top:6px; font-size:14px; color:var(--text)}
-.empty{color:var(--muted); font-size:14px; margin:4px 0}
+/* 카드 (BOS 흰 칸) */
+main{padding:4px 0 56px}
+section.card{background:var(--card); border:0; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 18px; margin:14px 0}
+section.card > h2{margin:0 0 4px; font-size:16px; font-weight:800; letter-spacing:-.02em}
+.sub{margin:0 0 12px; font-size:12px; color:var(--faint)}
+h3{font-size:13px; font-weight:800; margin:18px 0 8px; color:var(--text); display:flex; align-items:center; gap:8px}
+h3::before{content:""; width:3px; height:12px; border-radius:2px; background:var(--navy)}
+
+/* 목록 = BOS 이슈 상자 */
+ul.list{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+ul.list > li{padding:12px 14px; background:var(--item); border:1px solid var(--line); border-radius:12px}
+ul.list > li:first-child{padding-top:12px}
+.row{display:flex; gap:12px; align-items:baseline}
+.time{flex:none; width:52px; font-variant-numeric:tabular-nums; font-weight:800; color:var(--navy); font-size:14px}
+.title{font-weight:700; font-size:14px}
+.meta{display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; font-size:12px; color:var(--faint); align-items:center}
+.tag{display:inline-flex; align-items:center; min-height:22px; padding:0 10px; border-radius:999px; background:#f5f7fa; border:1px solid var(--line); font-size:11px; font-weight:700; color:var(--muted)}
+@media (prefers-color-scheme: dark){ .tag{background:var(--card)} }
+.tag.accent{background:var(--accent-soft); color:var(--accent); border-color:var(--accent-line)}
+.tag.warn{background:var(--warn-soft); color:var(--warn); border-color:transparent}
+.note{margin-top:7px; font-size:13px; color:var(--muted)}
+.empty{color:var(--faint); font-size:13px; margin:4px 0; padding:14px; border:1px dashed var(--line-strong); border-radius:12px; text-align:center}
 
 /* 오늘 */
-.date{font-size:22px; font-weight:700; margin:0 0 2px}
-.slots{display:grid; gap:10px; margin-top:12px}
-.slot{border:1px solid var(--line); border-radius:12px; padding:12px}
-.slot h3{margin:0 0 6px; display:flex; gap:8px; align-items:center}
-.slot ol{margin:0; padding-left:20px}
-.slot ol li{margin:2px 0}
+.date{font-size:20px; font-weight:800; margin:2px 0 4px; letter-spacing:-.02em}
+.slots{display:grid; gap:8px; margin-top:12px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.slot{background:var(--item); border:1px solid var(--line); border-radius:12px; padding:14px}
+.slot h3{margin:0 0 8px}
+.slot h3::before{display:none}
+.slot ol{margin:0; padding-left:18px; font-size:13px}
+.slot ol li{margin:3px 0}
+.slot .empty{border:0; padding:0; text-align:left}
 .alerts .count{font-variant-numeric:tabular-nums}
 
 /* 잠긴 문구 칩 */
-.lock-chip{display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:0 10px; border-radius:999px; border:1px dashed var(--accent); background:var(--accent-soft); color:var(--accent); font-size:13px; font-weight:500; cursor:pointer; vertical-align:middle}
+.lock-chip{display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:0 10px; border-radius:999px; border:1px dashed var(--accent-line); background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700; cursor:pointer; vertical-align:middle}
 @media (pointer:coarse){ .lock-chip{min-height:var(--tap)} }
-.lock-chip svg, .icon{width:14px; height:14px; flex:none}
+.lock-chip svg, .icon{width:13px; height:13px; flex:none}
 .opened{background:linear-gradient(transparent 60%, var(--accent-soft) 60%); border-bottom:1px dotted var(--accent)}
 
-/* 진행 막대 */
-.bar{height:8px; border-radius:999px; background:var(--surface); border:1px solid var(--line); overflow:hidden; margin-top:6px}
-.bar i{display:block; height:100%; background:var(--accent)}
+/* 진행 막대 (BOS 달성 막대) */
+.bar{height:10px; border-radius:999px; background:#eef1f4; overflow:hidden; margin-top:8px}
+@media (prefers-color-scheme: dark){ .bar{background:var(--line)} }
+.bar i{display:block; height:100%; background:var(--warn); border-radius:999px}
 
 /* 표 같은 목록 */
-dl.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0; font-size:14px}
-dl.kv dt{color:var(--muted)}
+dl.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0; font-size:13px}
+dl.kv dt{color:var(--faint); font-weight:600}
 dl.kv dd{margin:0}
 
 /* 아이디어 지도 */
 .map svg{width:100%; height:auto; display:block}
-.map .edge{stroke:var(--line); stroke-width:2}
-.map .node rect{fill:var(--card); stroke:var(--accent); stroke-width:1.5}
-.map .node.center rect{fill:var(--accent)}
-.map .node text{fill:var(--text); font-size:14px; font-weight:500}
-.map .node.center text{fill:var(--on-accent); font-weight:700}
+.map .edge{stroke:var(--line-strong); stroke-width:2}
+.map .node rect{fill:var(--card); stroke:var(--navy); stroke-width:1.5}
+.map .node.center rect{fill:var(--navy)}
+.map .node text{fill:var(--text); font-size:14px; font-weight:600}
+.map .node.center text{fill:var(--on-navy); font-weight:800}
 
-footer{color:var(--muted); font-size:13px; text-align:center; padding:8px 0 32px}
+/* 로그인 칸 (supabase-data.js 가 만드는 칸을 BOS 카드처럼) */
+#watsonGate{background:var(--surface) !important}
+#watsonGate form{background:var(--card); padding:28px 24px; border-radius:20px; box-shadow:0 6px 24px rgba(25,31,40,.08)}
+#watsonGate form > div{letter-spacing:.42em; font-size:16px !important; font-weight:800 !important; color:var(--navy)}
+#watsonGate button{background:var(--navy) !important; color:var(--on-navy) !important}
+
+footer{color:var(--faint); font-size:12px; text-align:center; padding:8px 0 32px}
+.seg a, .btn{white-space:nowrap}
+@media (max-width:480px){
+  .top-row{gap:6px}
+  .brand .word small{display:none}
+  .brand .word b{letter-spacing:.28em}
+  .seg a{padding:0 10px}
+  .btn{padding:0 11px}
+}
 body.company .owner-only{display:none !important}
 </style>
 </head>
@@ -125,7 +169,7 @@ body.company .owner-only{display:none !important}
 <header class="top">
   <div class="wrap">
     <div class="top-row">
-      <div class="brand">왓슨<small id="viewName">주인님 화면</small></div>
+      <div class="brand"><span class="mark" aria-hidden="true">W</span><span class="word"><b>WATSON</b><small>PERSONAL&nbsp;OS</small></span><small id="viewName">주인님 화면</small></div>
       <nav class="seg" aria-label="화면 고르기">
         <a href="#" id="toOwner">주인님</a>
         <a href="#company" id="toCompany">회사용</a>
@@ -147,6 +191,7 @@ body.company .owner-only{display:none !important}
 </header>
 
 <div class="wrap">
+  <div class="pagebar"><h1>오늘 현황</h1><span class="updated">15분마다 자동으로 채워짐</span></div>
   <div id="banners"></div>
   <main id="app" aria-live="polite"></main>
   <footer id="foot">왓슨 시험판 v0 · 예시 데이터</footer>
