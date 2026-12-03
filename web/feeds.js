@@ -74,11 +74,14 @@
   };
   const NOTION_TAB = { assigned: '맡은 일', created: '내가 만든', edited: '최근 고친' };
   const ROLE = { assigned: '맡음', created: '만듦', both: '맡음·만듦', edited: '고침' };
-  function dueChip(iso, today) {
+  // 끝난 일(완료·Done 등)은 마감이 지나도 빨간 '지남'을 붙이지 않음
+  const DONE = /(?<!미)완료|끝남|종료|(?<!not )done|^complete|completed|closed|resolved/i;
+  function dueChip(iso, today, status) {
     if (!iso) return null;
     const diff = dayNum(iso) - dayNum(today);
     const [, m, d] = String(iso).slice(0, 10).split('-');
     const label = `마감 ${m}/${d}`;
+    if (DONE.test(str(status))) return h('span', { class: 'tag' }, label);
     if (diff < 0) return h('span', { class: 'tag warn' }, `${label} · 지남`);
     if (diff <= 2) return h('span', { class: 'tag amber' }, diff === 0 ? `${label} · 오늘` : `${label} · D-${diff}`);
     return h('span', { class: 'tag' }, `${label} · D-${diff}`);
@@ -91,7 +94,7 @@
         h('div', { class: 'title feed-title' }, title),
         h('div', { class: 'meta' },
           r.status ? h('span', { class: 'tag accent' }, str(r.status)) : null,
-          dueChip(r.due_date, today),
+          dueChip(r.due_date, today, r.status),
           withRole ? h('span', { class: 'tag' }, ROLE[r.role] || str(r.role)) : null,
           r.parent_name ? h('span', null, str(r.parent_name)) : null,
           r.last_edited_at ? h('span', null, `고침 ${stamp(r.last_edited_at)}`) : null)));
