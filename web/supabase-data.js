@@ -269,9 +269,30 @@
     });
   }
 
+  // 비밀번호 없이 열기 스위치 (2026-12-03, 주인님 지시로 잠시 엶)
+  // 서버 watson.web_open_switch 가 true 면 공개 열쇠(anon)로도 web_owner 를 읽을 수 있습니다.
+  // 다시 잠그기는 서버 SQL 한 줄(update watson.web_open_switch set is_open = false ...) — 이 파일은 고칠 필요 없음.
+  async function isOpen(cfg, fetchImpl) {
+    try {
+      const url = `${cfg.supabaseUrl.replace(/\/$/, '')}/rest/v1/open_state?select=is_open`;
+      const r = await fetchImpl(url, { cache: 'no-store', headers: { apikey: cfg.publishableKey, Authorization: `Bearer ${cfg.publishableKey}`, 'Accept-Profile': 'web_owner' } });
+      if (!r.ok) return false;
+      const j = await r.json();
+      return Array.isArray(j) && j.length > 0 && j[0].is_open === true;
+    } catch { return false; }
+  }
+
   // 페이지 시작에서 부름: 로그인된 주인 데이터가 나올 때까지 돌려주지 않음(예시·빈 화면으로 새지 않게)
   async function loadOwner(cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch.bind(globalThis)) {
     if (!cfg || !cfg.supabaseUrl || !cfg.publishableKey) throw new Error('WATSON_CONFIG 가 없습니다 (web/config.js)');
+    // 로그인 표가 없고 서버 스위치가 열려 있으면 비밀번호 없이 공개 열쇠로 읽음 (나가기 버튼 없음)
+    if (!(await validSession(cfg, fetchImpl)) && await isOpen(cfg, fetchImpl)) {
+      try {
+        const d = await loadOwnerData(cfg, fetchImpl, cfg.publishableKey);
+        hideGate();
+        return d;
+      } catch { /* 못 읽으면 아래 비밀번호 흐름 그대로 */ }
+    }
     let note = '';
     for (;;) {
       let s = await validSession(cfg, fetchImpl);
@@ -309,6 +330,7 @@
   }
 
   // 키가 설정돼 있으면 페이지가 뜨자마자 로그인 칸으로 덮음
+  // (열림 스위치가 켜져 있으면 loadOwner 가 확인 뒤 바로 걷어 냄 → 확인 전까지 내용이 새지 않음)
   if (globalThis.document && globalThis.WATSON_CONFIG && globalThis.WATSON_CONFIG.publishableKey && !readSession()) {
     if (globalThis.document.body) showGate();
     else globalThis.document.addEventListener('DOMContentLoaded', showGate);
