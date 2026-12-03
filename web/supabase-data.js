@@ -215,13 +215,13 @@
     gate.id = 'watsonGate';
     gate.setAttribute('role', 'dialog');
     gate.setAttribute('aria-modal', 'true');
-    gate.setAttribute('aria-label', '왓슨 비밀번호');
+    gate.setAttribute('aria-label', '로그인');
     gate.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#fff);color:var(--text,#111)';
     const box = doc.createElement('form');
     box.autocomplete = 'on';
     box.style.cssText = 'width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px';
     const title = doc.createElement('div');
-    title.textContent = '왓슨';
+    title.textContent = 'Home'; // 이름을 드러내지 않음 (2026-12-03)
     title.style.cssText = 'font-size:24px;font-weight:700;text-align:center;margin-bottom:4px';
     const user = doc.createElement('input');
     user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.value = ownerEmail(globalThis.WATSON_CONFIG || {});
