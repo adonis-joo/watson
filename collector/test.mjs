@@ -1,6 +1,6 @@
 // 수집기 요약 함수 시험: node collector/test.mjs
 import assert from 'node:assert/strict';
-import { kstDate, planActual, quarters, issues, live, staff } from './lib.js';
+import { kstDate, prodDate, addDay, planActual, quarters, issues, live, staff } from './lib.js';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('통과', name); };
@@ -9,6 +9,15 @@ t('한국 날짜', () => {
   assert.equal(kstDate(new Date('2026-12-03T14:59:00Z')), '2026-12-03');
   assert.equal(kstDate(new Date('2026-12-03T15:00:00Z')), '2026-12-04');
   assert.equal(kstDate(new Date('2026-12-03T15:00:00Z'), 1), '2026-12-05');
+});
+
+t('BOS 생산일: 07시 전은 전날', () => {
+  const lc = { reset_at: '2026-12-02T21:50:00Z' };
+  assert.equal(prodDate(lc, new Date('2026-12-03T15:05:00Z')), '2026-12-03'); // 12/4 00:05 KST
+  assert.equal(prodDate(null, new Date('2026-12-03T15:05:00Z')), '2026-12-03');
+  assert.equal(prodDate(null, new Date('2026-12-03T23:00:00Z')), '2026-12-04'); // 12/4 08:00 KST
+  assert.equal(prodDate({ reset_at: '2026-12-03T21:50:00Z' }, new Date('2026-12-03T22:00:00Z')), '2026-12-04');
+  assert.equal(addDay('2026-12-31', 1), '2027-01-01');
 });
 
 t('계획·실적 합치기 (같은 아이템 두 줄 합산)', () => {

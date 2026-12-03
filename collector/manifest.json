@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "왓슨 수집기",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "로그인된 BOS·CMS에서 생산·인원 요약 숫자를 읽어 주인님의 왓슨으로 보냅니다(읽기만).",
   "minimum_chrome_version": "116",
   "background": { "service_worker": "background.js", "type": "module" },

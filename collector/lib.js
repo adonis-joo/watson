@@ -1,11 +1,24 @@
 // 왓슨 수집기 — 순수 함수 모음 (브라우저 확장과 node 시험이 함께 씀)
 // 회사 화면에서 받은 숫자를 '요약 숫자'로만 줄입니다. 사람 이름·이슈 글 내용은 담지 않습니다.
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 // 한국 날짜 'YYYY-MM-DD'
 export function kstDate(now = new Date(), addDays = 0) {
   const t = new Date(now.getTime() + 9 * 3600 * 1000 + addDays * 86400 * 1000);
+  return t.toISOString().slice(0, 10);
+}
+
+// BOS 생산일: BOS 는 아침(약 07시, live-count 의 reset_at)에 하루가 바뀜.
+// reset_at 이 있으면 그 시각의 한국 날짜, 없으면 '한국 시각 − 7시간'의 날짜.
+export function prodDate(liveJson, now = new Date()) {
+  const r = liveJson && Date.parse(liveJson.reset_at);
+  if (r && r <= now.getTime() && now.getTime() - r < 30 * 3600 * 1000) return kstDate(new Date(r + 60 * 1000));
+  return kstDate(new Date(now.getTime() - 7 * 3600 * 1000));
+}
+export function addDay(date, d) {
+  const t = new Date(date + 'T00:00:00Z');
+  t.setUTCDate(t.getUTCDate() + d);
   return t.toISOString().slice(0, 10);
 }
 

@@ -1,6 +1,6 @@
 // 왓슨 수집기 — 15분마다 로그인된 BOS·CMS에서 요약 숫자를 읽어 왓슨(collect-in)으로 보냅니다.
 // 읽기만 합니다. 회사 사이트에 아무것도 쓰거나 바꾸지 않습니다.
-import { VERSION, kstDate, planActual, quarters, issues, live, staff, scrapeFloorPlan } from './lib.js';
+import { VERSION, kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, scrapeFloorPlan } from './lib.js';
 
 const BOS = 'https://bos.bbodek.com';
 const CMS = 'https://cms.bbodek.com';
@@ -40,18 +40,18 @@ const stateOf = (e) => (e && e.login ? 'login' : 'error');
 async function runCollect(why) {
   const { token } = await chrome.storage.local.get('token');
   const now = new Date();
-  const today = kstDate(now), tomorrow = kstDate(now, 1);
   const asOf = now.toISOString();
+  const lc = await getJson(`${BOS}/api/live-count`).catch(() => null);
+  const today = prodDate(lc, now), tomorrow = addDay(today, 1); // BOS 생산일 기준
   const items = [];
   const status = { version: VERSION, at: asOf, bos: 'ok', cms: 'ok', note: why };
 
   // --- BOS ---
   try {
-    const [st, qt, is, lc] = await Promise.all([
+    const [st, qt, is] = await Promise.all([
       getJson(`${BOS}/api/production-status?date=${today}`),
       getJson(`${BOS}/api/production-quarters?date=${today}`),
       getJson(`${BOS}/api/production-issue?date=${today}`),
-      getJson(`${BOS}/api/live-count`).catch(() => null),
     ]);
     const { plan } = await chrome.storage.local.get('plan');
     const planFactories = plan && plan.date === today ? plan.factories : [];
@@ -116,7 +116,8 @@ async function runPlan() {
         if (res && res.result && res.result.ready) { got = res.result; break; }
       } catch { /* 아직 읽는 중 */ }
     }
-    if (got && got.factories) await chrome.storage.local.set({ plan: { date: kstDate(), at: new Date().toISOString(), factories: got.factories } });
+    const lc = await getJson(`${BOS}/api/live-count`).catch(() => null);
+    if (got && got.factories) await chrome.storage.local.set({ plan: { date: prodDate(lc), at: new Date().toISOString(), factories: got.factories } });
   } finally {
     if (win) chrome.windows.remove(win.id).catch(() => {});
     planBusy = false;
