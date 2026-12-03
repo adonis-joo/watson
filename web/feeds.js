@@ -75,7 +75,7 @@
   const NOTION_TAB = { assigned: '맡은 일', created: '내가 만든', edited: '최근 고친' };
   const ROLE = { assigned: '맡음', created: '만듦', both: '맡음·만듦', edited: '고침' };
   // 끝난 일(완료·Done 등)은 마감이 지나도 빨간 '지남'을 붙이지 않음
-  const DONE = /(?<!미)완료|끝남|종료|(?<!not )done|^complete|completed|closed|resolved/i;
+  const DONE = /(?<!미)완료|끝남|종료|닫힘|(?<!not )done|^complete|completed|closed|resolved/i;
   function dueChip(iso, today, status) {
     if (!iso) return null;
     const diff = dayNum(iso) - dayNum(today);
