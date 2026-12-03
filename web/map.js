@@ -559,6 +559,14 @@
     ideas: ['아이디어', '생각', '지도', '메모', '회의'],
     brief: ['브리핑', '요약', '오늘', '알림', '아침', '소식'],
   };
+  // 슬랙·노션 (2026-12-03): 최근 10건만 문서로 띄움 (feeds.js). 앞에 있는 것부터 봄 → 자세한 말이 먼저
+  const FEED_KEYS = [
+    { which: 'slack', part: 'mention', view: 'slack-mention', k: ['멘션', '맨션', '나를부른', '부른글', '나를찾은'] },
+    { which: 'slack', part: 'dm', view: 'slack-dm', k: ['dm', '디엠', '개인메시지', '다이렉트메시지'] },
+    { which: 'slack', part: 'request', view: 'slack-request', k: ['업무요청'] },
+    { which: 'slack', part: '', view: 'slack', k: ['슬랙', 'slack', '메신저'] },
+    { which: 'notion', part: '', view: 'notion', k: ['노션', 'notion'] },
+  ];
   const VIEW_TO_PANEL = { today: 'brief', alerts: 'brief', schedule: 'schedule', tasks: 'tasks', production: 'production', equipment: 'equipment', 'sf-stats': 'channel', 'sf-dash': 'channel', study: 'study', ideas: 'ideas', memos: 'ideas' };
   const STOP = new Set(['전체', '대시보드', '홈', '221b', '오늘한눈에']);
   function viewIndex() {
@@ -573,6 +581,7 @@
   function interpret(raw) {
     const t = norm(raw); if (!t) return null;
     for (const c of CMDS) if (c.k.some((k) => t.includes(k))) return { cmd: c };
+    for (const f of FEED_KEYS) if (f.k.some((k) => t.includes(k))) return { feed: f };
     let best = null; for (const e of viewIndex()) if (t.includes(e.k) && (!best || e.k.length > best.len)) best = { id: e.id, name: e.name, len: e.k.length };
     let bp = null; for (const [id, ks] of Object.entries(PANEL_KEYS)) for (const k of ks) if (t.includes(k) && (!bp || k.length > bp.len)) bp = { id, len: k.length };
     if (best && VIEW_TO_PANEL[best.id]) return { panel: VIEW_TO_PANEL[best.id] };
@@ -588,13 +597,23 @@
       if (r.cmd) { r.cmd.run(); return; }
       if (r.panel) { const p = panels.get(r.panel); focusPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
+      if (r.feed) { openFeed(r.feed); return; }
     }
     reply(`“${list[0] || ''}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice);
+  }
+  function openFeed(f) {
+    const F = window.WatsonFeeds;
+    if (!F) { reply('그 화면은 아직 띄울 수 없습니다.'); return; }
+    const title = F.title(f.which, f.part);
+    showDoc(f.which === 'slack' ? 'DISPATCHES' : 'CASEBOOK', title, f.which === 'slack' ? '커뮤니케이션 › 메신저 · 최근 10건' : '업무관리 › 회사 · 최근 10건',
+      h('div', { class: 'ops-doc' }, F.latest(f.which, f.part || '', api.data(), 10)), f.view);
+    reply(`${eul(title.replace(' · ', ' '))} 띄웁니다.`);
   }
   function openHelp() {
     const ex = (t) => h('button', { class: 'ops-ex-chip', type: 'button', onclick: (e) => { e.stopPropagation(); caption(t, ''); runCommand([t], false); } }, t);
     const content = h('div', { class: 'ops-help' },
       h('h3', null, '서류 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
+      h('h3', null, '슬랙·노션 (최근 10건)'), h('p', null, ex('슬랙 보여 줘'), ex('멘션'), ex('DM'), ex('업무요청'), ex('노션 보여 줘')),
       h('h3', null, '목록 화면의 메뉴도 이름으로'), h('p', null, ex('회사 일정'), ex('주소록'), ex('회의 요약'), ex('돈 기록'), ex('지운 것 기록'), ex('연결 현황')),
       h('h3', null, '화면 다루기'), h('p', null, ex('221B'), ex('다 닫아'), ex('잠금 풀어'), ex('목록 화면'), ex('새로고침'), ex('소리 꺼')),
       h('h3', null, '손가락·마우스'),

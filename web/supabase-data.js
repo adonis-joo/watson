@@ -1,6 +1,7 @@
 // 왓슨 개인 페이지 ↔ Supabase 연결 파일 (작은 연결 파일, 외부 라이브러리 없음)
 // - data.json 대신 Supabase 공개 보기(web_public)를 공개 키(publishable/anon)로 읽어 data.json 과 같은 모양으로 돌려줍니다.
 // - 주인 화면(loadOwner): 비밀번호만 입력 → Supabase 로그인 → web_owner 보기(로그인한 주인만)를 읽습니다.
+//   슬랙·노션(web_owner.slack / web_owner.notion)도 여기서 읽어 data.slack / data.notion 에 넣습니다 (그리기는 feeds.js).
 // - 공개 보기에는 public 항목만 있습니다. 잠금·비공개·회의·돈·지운 것 메모는 여기로 오지 않습니다.
 // - 설정은 web/config.js 의 window.WATSON_CONFIG = { supabaseUrl, publishableKey } (공개돼도 되는 값만)
 // - 웹 푸시 켜기(enablePush)와 버튼 응답(ack)도 여기 있습니다. 주인 열쇠는 저장하지 않고 한 번만 씁니다.
@@ -203,6 +204,13 @@
     } catch { /* 상태는 없어도 그림 */ }
     const d = toPageData({ tasks, events, memos, people, study, ideas, items, links }, status, now);
     d.meta.source = 'Supabase 주인 화면(web_owner)';
+    // 슬랙·노션 (2026-12-03): 못 읽어도 다른 화면은 그대로 → null 로 두면 화면이 '읽지 못함'을 보여 줌
+    const [slack, notion] = await Promise.all([
+      ownerView(cfg, fetchImpl, token, 'slack', 'select=id,area,kind,channel_id,channel_name,sender_name,preview,posted_at,permalink,thread_ts,updated_at&order=posted_at.desc&limit=200').catch((e) => { if (e.status === 401) throw e; return null; }),
+      ownerView(cfg, fetchImpl, token, 'notion', 'select=id,area,page_id,title,status,due_date,url,parent_name,role,last_edited_at,updated_at&order=last_edited_at.desc&limit=100').catch((e) => { if (e.status === 401) throw e; return null; }),
+    ]);
+    d.slack = slack;
+    d.notion = notion;
     return d;
   }
 
