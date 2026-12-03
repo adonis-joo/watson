@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TRqlV1qVNtIFCJ/e6pJtA3MNVxteASSYrHzEzUncMuE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EGveuHh1/64lFhcwSAw7SvRqRouiGqmIeu/juWWRnJA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
-<title>왓슨 — 시험판 v0</title>
+<title>Home</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -208,6 +208,78 @@ dl.kv dd{margin:0}
 #watsonGate form > div{letter-spacing:.42em; font-size:16px !important; font-weight:800 !important; color:var(--navy)}
 #watsonGate button{background:var(--navy) !important; color:var(--on-navy) !important}
 
+/* 소분류 안 세부 탭 (BOS 위쪽 알약 탭) */
+.subtabs{display:flex; gap:6px; overflow-x:auto; padding:14px 0 0; scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs a{flex:none; display:inline-flex; align-items:center; min-height:36px; padding:0 16px; border-radius:999px; border:1px solid var(--line-strong); background:var(--card); color:var(--muted); text-decoration:none; font-size:13px; font-weight:700}
+.subtabs a:hover{color:var(--text)}
+.subtabs a[aria-current="page"]{background:var(--navy); color:var(--on-navy); border-color:var(--navy)}
+@media (pointer:coarse){ .subtabs a{min-height:var(--tap)} }
+
+/* 숫자 그림 — 한 가지 파랑의 진한·옅은 단계만 씀 (옅은 단계 = 지난 기간, 진한 단계 = 지금) */
+:root{ --viz-1:#257de0; --viz-mute:#84b9f3; --viz-track:#e3edf9; --viz-grid:#e7e7e7; --viz-axis:#c2c2c2; }
+@media (prefers-color-scheme: dark){ :root{ --viz-1:#338ced; --viz-mute:#1757ac; --viz-track:#24324a; --viz-grid:#303030; --viz-axis:#474747; } }
+.demo-tag{margin:0 0 12px; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.kpis{display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin:4px 0 6px}
+.kpi{background:var(--item); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:grid; gap:2px; align-content:start}
+.kpi .k{font-size:12px; font-weight:600; color:var(--muted)}
+.kpi b{font-size:22px; font-weight:800; letter-spacing:-.02em; color:var(--text)}
+.kpi.hero b{font-size:28px}
+.kpi b small{font-size:12px; font-weight:600; color:var(--muted); margin-left:3px}
+.kpi .d{font-size:12px; font-weight:700}
+.ok{color:var(--ok)} .bad{color:var(--warn)}
+.viz-grid-2{display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px}
+@media (max-width:720px){ .viz-grid-2{grid-template-columns:minmax(0,1fr)} }
+.viz-box{background:var(--item); border:1px solid var(--line); border-radius:14px; padding:14px 16px; min-width:0}
+.viz-box.wide{grid-column:1/-1}
+.viz-box.center{display:grid; justify-items:center; align-content:start; text-align:center}
+.viz-box h3{margin:0 0 2px}
+.viz-box h3::before{display:none}
+.viz-box .sub{margin:0 0 8px}
+.viz-svg{display:block; overflow:visible; max-width:100%}
+.viz-cols{width:100%; min-height:220px}
+.viz-gridline{stroke:var(--viz-grid); stroke-width:1}
+.viz-base{stroke:var(--viz-axis); stroke-width:1}
+.viz-target{stroke:var(--text); stroke-width:1.5; stroke-dasharray:6 5; opacity:.55}
+.viz-tick{font-size:12px; fill:var(--muted); font-variant-numeric:tabular-nums}
+.viz-tick.strong{font-weight:700; fill:var(--text)}
+.viz-val{font-size:12px; font-weight:800; fill:var(--text)}
+.viz-mark{fill:var(--viz-1)} .viz-mark.mute{fill:var(--viz-mute)}
+.viz-hit{fill:transparent; cursor:default; outline:none}
+.viz-hit:hover, .viz-hit:focus-visible{fill:var(--accent-soft)}
+.viz-bars{display:grid; gap:10px; margin-top:4px}
+.viz-bar{display:grid; grid-template-columns:var(--nw,8em) minmax(0,1fr) auto; gap:10px; align-items:center; border-radius:8px; padding:2px 4px; outline:none}
+.viz-bar:hover, .viz-bar:focus-visible{background:var(--accent-soft)}
+.viz-bar .n{font-size:13px; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.viz-bar .track{height:12px; display:block}
+.viz-bar .track i{display:block; height:100%; background:var(--viz-1); border-radius:0 4px 4px 0}
+.viz-bar .v{font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; min-width:56px; text-align:right}
+.viz-bar .v small{font-size:11px; font-weight:600; color:var(--muted); margin-left:2px}
+.gauges{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.gauges.one{grid-template-columns:minmax(0,260px); justify-content:center; width:100%}
+.viz-g{margin:0; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 10px 14px; display:grid; justify-items:center; text-align:center; outline:none}
+.viz-box .viz-g{background:transparent; border:0; padding:4px 0 0}
+.viz-g:focus-visible{box-shadow:0 0 0 3px var(--accent-line)}
+.viz-g figcaption{font-size:14px; font-weight:800}
+.viz-box > .viz-g{width:100%; max-width:300px}
+.viz-gauge{width:100%; max-width:240px; height:auto; overflow:visible}
+.g-track{fill:none; stroke:var(--viz-track); stroke-width:14; stroke-linecap:round}
+.g-fill{fill:none; stroke:var(--viz-1); stroke-width:14; stroke-linecap:round}
+.g-tick{stroke:var(--viz-axis); stroke-width:1.5}
+.g-target{stroke:var(--text); stroke-width:3; stroke-linecap:round}
+.g-needle{stroke:var(--text); stroke-width:3; stroke-linecap:round}
+.g-hub{fill:var(--text)}
+.g-value{font-size:30px; font-weight:800; fill:var(--text); letter-spacing:-.02em}
+.g-u{font-size:13px; font-weight:700; fill:var(--muted)}
+.g-delta{margin:8px 0 0; font-size:12px; font-weight:800}
+.g-note{margin:2px 0 0; font-size:11px; color:var(--faint)}
+.viz-table{margin-top:8px; font-size:12px}
+.viz-table summary{cursor:pointer; color:var(--muted); font-weight:700; width:max-content}
+.viz-table table{width:100%; border-collapse:collapse; margin-top:6px; font-variant-numeric:tabular-nums}
+.viz-table th, .viz-table td{padding:5px 8px; border-bottom:1px solid var(--line); text-align:right}
+.viz-table th[scope=row], .viz-table thead th:first-child{text-align:left}
+#vizTip{position:fixed; z-index:60; pointer-events:none; background:var(--navy); color:var(--on-navy); font-size:12px; font-weight:700; padding:6px 10px; border-radius:8px; white-space:nowrap; transform:translate(-50%,calc(-100% - 12px)); box-shadow:0 4px 14px rgba(0,0,0,.18)}
+
 footer{color:var(--faint); font-size:12px; text-align:center; padding:8px 0 32px}
 </style>
 </head>
@@ -254,7 +326,7 @@ footer{color:var(--faint); font-size:12px; text-align:center; padding:8px 0 32px
 </div>
 
 <script type="application/json" id="watson-fallback">{"meta":{"version":"v0","example":true,"note":"예시 데이터입니다. 실제 개인정보가 아닙니다.","generatedBy":"왓슨 시험판 만들기 스크립트","builtAt":"2026-12-02T03:58:12.970Z"},"today":{"date":"2026-12-02","morning":{"at":"07:00","lines":["오늘 일정은 4건, 첫 일정은 09:30 주간 생산 회의입니다.","오늘 마감인 할 일이 1건 있습니다 (주간 생산 보고 초안).","설비 점검 회의가 15:00에서 16:00으로 바뀌었습니다.","내일 23:59에 과제 마감이 있습니다.","할 일 6건이 지시를 기다리고 있습니다."]},"noon":{"at":"12:00","lines":[]},"evening":{"at":"22:00","lines":[]},"alerts":[{"at":"08:10","kind":"일정 변경","text":"설비 점검 회의 15:00 → 16:00","scope":"company"},{"at":"09:05","kind":"정한 사람 연락","text":"이샘플 님에게서 메일이 왔습니다.","detail":{"locked":{"v":1,"ek":"JpRzl/l9dDXG8T2twJHZDm6CwgkDymhfLpk/kvnUi2o2lM1K0rc176jKsGMn68ORu1vEDzh9HEldYBCFVzMoGISMkxYK0WM3fGDZLUKeO8zm3h8XJAqRhUUnhOiIGld4PIJgRFdUpwJRMcb8iam/lRWx99zlhaEV6+nJ0dJd7NuVRguMhpJtbV2u7+i0U5VMIzHMrTtUQHialfWzOXfgwM3367kGMl9PEGjSNR5pU2QcWLNI2V2QMQtoQ3Ig7xQj47iu8XNQK5bn4u//7BfPJia8S3tHb0PcjU/JGao/BPAE4kJViNv+XhWcsOIviGo6Iex3EZplz8kBrxM/mP6r9ztEdchSENODuNuyWVDlX/IfNYeKDY0Hp78Ekzs5yVjzN6xYdEr/qqeZn9nMfUnmtF4dVfe+l1eLd3eHYPlUwBMvebVd0buUHqHFHg99hg0LePyiZA5zTBpl7vTeELD/XMR5bi2bMLu4/MdQT4qPPZipTAU2d4TaWL6IUVeXzgTT","iv":"rcA2pzAPfm0oUgvN","ct":"gmjAoUGnEsTtz2EUz4jIpiPZ5h2j0Y9MxNnDLMfJLDbPqjjYo1JFipMOElG+z7fZ2BWuPg/BvPiVZUcJzPA2FZ/qdceWi5hNXb80P65RNY4="}},"scope":"personal"}],"alertLimit":3},"tasks":[{"id":"t1","title":"주간 생산 보고 초안 정리","source":"회의","sourceDetail":"12/1 주간 생산 회의","due":"2026-12-02","scope":"company","note":{"locked":{"v":1,"ek":"I5GcjACtb9Y2KvfhH+7P/W1p9kM5PkWoS+spWMc6oD8U9k7rT7oVdrsUObag6vYffUBQIIZvW+zA50x9pn86bP9qK6KMB7T1Yn88upA/TejRkOe+NxMJgy+vHLIMQ1JN49H9GRxF7LMEai7NN1+gd2wt2U4Bgoqffb0sb8AqN87Y6Thb9pFAo0U0Ee7Kr26T4iFhAJsseCL3bpshXhaopSgV0ZA89Kkc/Z/GtcQB6mPAulrPci86lR2y05A88gWki64eU58krQeD31kfQWgASxbSdR0N6dGWg3pQAWWSqDx6aUu+quKShYDSZvkBGfkj0JfV29nNns6ekW7p1jPdMjmawR7u5QuzLzetByzPBvcpjTd8kllJjTEKvaPlX1ir92T9LqGvMNJHj/DaAddArmnrvwaTWVQOn31Yl2fmVP0WoavJ/TU1Ef5qeT3XeMPt/pifOuDHNEAZhzfrE3BTr4m0uOZeu7C0p39P1kfQQeYq6okRe+fE5ixNboKBNxbq","iv":"wD8V+67Yhbvo4ner","ct":"9R/rIilVyKnIXar1h2zimzcbm0kxRU3DXbujxRZVA+p0UG9xS/J2U2UMxh+ggsiBewKNVdxwUQANi0oE5S4Xv6y9UX9hG5bSDziiQ3apxm4="}}},{"id":"t2","title":"설비 점검표 양식 고치기","source":"메일","sourceDetail":"김예시 님 메일","due":"2026-12-05","scope":"company"},{"id":"t3","title":"재무관리 과제 2 제출","source":"일정","sourceDetail":"학교 일정","due":"2026-12-03","scope":"personal"},{"id":"t4","title":"거래처 견적 비교","source":"메모","sourceDetail":"11/30 메모","due":"2026-12-08","scope":"company","note":{"locked":{"v":1,"ek":"jq1L+LUEkQMXsXRDtsDETqUKQd8SfB7B/hM5NWKyJS/J7vqMyqg3SOCWrNuDLOpor2821hF8XDLctFF5mKHEAABJ+I3O23UiS7dxvVwMDC+x8WgKzS5c/jvZ+Cvg0T7nttP/uxf5W+ORS6SSMy08PTtlt+ALTMgcenCLl++g8ZN5b5eHRe1dHHZlUF6kJQF35LipHylEuVfwJT5PMYVx6xFGxSIQI5NtDtB3dDop/9K46epLb3C9CdqmVR7PC82Juz0hYSQXt0M6wuJzb1/uI6Fkh0wQRAI/xWGCErJFGd0yyaanM5/zPyKzN63c3iBhS6lC2RpeNGyc1PLiRBcAvVDNVobIrr17WJc9/9F9k+k4gC+TWsdfvnY/ReqFCIo2ORoqeGrsbpHfJQ1bfk4+HiyvtaFYUpXTkIPMR7/O8+GjN3oIhR0naXxCzFpWLiiXVGYNjFP+iZTVco567apEja5k4Yp4rmJK7WvniXfpfWQ1ahd0ncUVRa1blouRG5vh","iv":"C8mtV24NufrF21Er","ct":"Ql1RrM6kcI6kk6RAkvnurcaz2bBxP6mJyXSHiX8PZSXspTNCfVQwnpyU7BdWH83oOhuAHG7WNoDSM2WwvRbTbhZKNppcgtPw8HDZNt30/xI="}}},{"id":"t5","title":"도서관 책 반납","source":"메모","sourceDetail":"11/29 메모","due":"2026-12-06","scope":"personal"},{"id":"t6","title":"알림 묶음 규칙 생각해 보기","source":"메모","sourceDetail":"아이디어 메모","due":null,"scope":"personal"}],"schedule":[{"day":"today","start":"09:30","end":"10:00","title":"주간 생산 회의","place":{"locked":{"v":1,"ek":"Ap7fLrBcZgR6vBqfRfMPdnbge4KxF+/DWXKvYV7EwS1TFdg9ECT/oF+LR4awQDOaq6FkMBdZSyY5zdHiKvYeZQ+ApkuC1iDPYGb8KJhwYGeYf0PdnOvcIo0XxlIBzEvAOWDPoy3wAFVc1upLLmD/nFlj9qqSJZzo1sgX250Z6SiL6/Xb4CZq1Dp7P1mEtTrB3o5+wBbiHEa/euimH8A1LslbUZWlpRfgdSHV55zI6NXhgGSFb7rS7N5j4wRGall0IHc29EGu+1UnYSGVOMpaMt7x7Q6cXgs9rwHKZc8WllyYhc9DvRZ70NlIVCVGfXb9uBlPN8uD+rhtjeJk9ZpFA4ConQj7YrO2hwROVwitOT/MtbCwm1hnCLpegUTOpOfbD1l8BM1RvWVBIyykdA2glW50Y7onYCFCXw0PCfdyO+nrdFfRe5sD+hkUPEBHPRjYIQuCDt3xHY9lpVr2Gq53WxL4q0fZhdSU6HNQmwX9YwHch7nkZJXpxlGXsTwj1ufl","iv":"CJ4j7ungGV4LpWPw","ct":"JuJF4VXXNonOaDnf81vjNKJKpLtgkCdPHEPq8PpIrY3H9yG87dlHqlNm3fZRS70s"}},"scope":"company"},{"day":"today","start":"12:30","end":"13:30","title":"점심 약속 (김예시)","place":{"locked":{"v":1,"ek":"Gh6pbh4GntP+7CSflxe3o2Ij8/ZvKYm6p459xhaqhrtfdtl6s8mREwK7xJ90fPsKzt5AB0u+AfhLV/y0nSBtCE2nyaj7S3J9WAUlaMz4E5WBV4DG6iyErHRYDKaRy/skdf+5p95HGMITR/lomm4mrHP98exiTGMFlik0sU4IiWDaKHZC3JReoRfV6unpCJlZhFBrxCFwM/r+7Z9Tamd6x1phrQCd306wWS76VdMw1gkSOoj7aLrJlMk1MVYjAQPaTAjleBMjLq39f+CwDVlO56wttdOo3ikDuLct9Si9T80AdBdEFl5AUyG4N/r8mAVYIU3hwYim847vAmWhYGU3T7UVpohEhU4Xpwio7PrNSogQVyYoq87DzJvba60/66VTLwG7ZblcDiEH7UK5NbR9TQFshJG57MpHz4FKO5N/0MiAGi9OM9Fekc1cSU/F+l6XSvuT3bQdedHeHl+7M7h/SyzmU+IBisDM89J8a5YT19xIhUwbt3cw7YKy8yxHKwuR","iv":"EeIw5AzbZJQIDNnv","ct":"mMzODvy0Bi/jweuC10dUb1wuAFMs+HliHCo7gGI8i2hWFX/jY0VhRRyca5ohMPHL96yQJO3/k7V7pawZ2Bei9vvyYgRJV1DxGiO/ar3qpqM="}},"scope":"personal"},{"day":"today","start":"16:00","end":"17:00","title":"설비 점검 회의","place":{"locked":{"v":1,"ek":"XjM4aHrWuZ/GBAf9G6PEkcN8roExGygEi2lGdltzGuC2VwFNQqt8BGOzr8UtN+4LxVhsasXKBimoaonOBf6NbiThRbfZNM3sRknjDOI5fjsKfBjuElUp5eTLjX90fPc8f5z+sv8grAvQ9sRxuDtF6LKaNynaeM5LYuDPJFukCkWLkfwMvVj51XRn7IT4261rVqYuCfX3gX9B0IvyFmDPsc9mcpJWqz0HRig35uNGtCeqNAQyjJmwDy+sUGxV/EBYxt5ocyyvCegN8Ge2Nw2BcxFf1nKvriJXc4HMGoVi9L/5fWHLp++fM6ZONyFZz4SjnrY380eU08XH9cF1Y/Cpq0z48KxDedGDKfr34JPODpoAYivp3hvbfSs3dJxIok6Z9qTxEAVmCAjqJM2tcimM9MTSooJ3h0kPbWE6CtH6XuDWnlMaID0i37T54BMJbH0O+DKZeVrhf8AWWV20qDRS+ETiAtSy8QyR/99oZnw67UQr10A5DDZzL492hRTlu5C7","iv":"bRTYP9tDRk2PzqbX","ct":"4JVYo/VcUi0NCsioV2kwyeAIp+JaW9sw9GpVTXI1iU7d4GYEb7KHLKVFvfVGMkNl"}},"scope":"company","changed":"15:00 → 16:00"},{"day":"today","start":"20:00","end":"21:30","title":"온라인 강의: 재무관리 5주차","scope":"personal"},{"day":"tomorrow","start":"08:30","end":"09:00","title":"쉬프트 교대 확인","scope":"company"},{"day":"tomorrow","start":"19:00","end":"20:30","title":"스터디 모임","place":{"locked":{"v":1,"ek":"PI7cHhucM5B/3Y4paLY7Kib0Sxajv3FCgA2YXXtb6lZMTBdQfPffS9gkDofGRMK6B9HwOaUgq4NQLHwnV1FZdeSR2Mg5hVPIo4mr7RMzal9CPF/08qIZJsfyr4vBaqjbzEOyvTn6vFlTRf8IG34tNU0gD45CAC7Eykc8E6jxQ5OjeRvFRkH+mOlRhJwgzhtqbCqXot/7FelfyU/vM6FHT21/J/Q7T950FS6pSPWq8QCTsIoy+Q/D1HNp0YX4D5F2h18D4tB5flsRchgjnHVCcXVObldQGILCfrAVcQyo1OIpeJmAg6ekzY9xmkCwhd8maFCxU9tma9q9ycR0ggm+v9pSufIYap1cCpTzqUsshwDYFE68gMbdIyaVLBUbrxJ/4jPf8iIP+YmeZKHeiGA1TbOGdjVU0xP6TqMWdKyWEfV0mtOX7pD6+mAKVMwB4tB5fPBn0Gg5UH79kQPySdkdoYjBTDjuD9OgKebUngr1yYE41rzWYt5uurz0hzFMpnX9","iv":"uTj9Ofxfzm2gAyO7","ct":"c60Xm05ilT4Gl9qWz1idTCohvHF+X2Rah96fUlSSZMKfHeIKDiAzmMBUM3lzlRgl"}},"scope":"personal"},{"day":"tomorrow","start":"23:59","end":null,"title":"재무관리 과제 2 마감","scope":"personal"}],"memos":[{"category":"업무","date":"2026-12-01","text":"교대 인수인계서에 설비 이상 칸을 따로 두기","source":"회의","scope":"company"},{"category":"업무","date":"2026-12-01","text":{"locked":{"v":1,"ek":"olzr2Zx8JHrcsa6LzyQJdXN3ZlFkzWqmnkDpJoq9Db1d6PpTuNcl7ZnjCmOuMYxM+rBBUgtOg2vhQKOLaT3gR5EBBs7Iz7UGasvfrxEOaSE6HQYDia/6qBwLEqpiEWKXByRFnYyUoVhB63s0yasE3Dg7fXeym6vYYvIWzLJO8bt+z4PewkVV8vz1edkhZW69nG/0jF0Thjrs4wxiZVt4j/sdplbd3QKzR6h7R/wuALZARNJhrVhJVdpZt+OUhHIO6+p1JdXR8IHwKd37ODDDszs0ikt7SOLv3xBR7yUlfISZEGU6ODThsz7lpaDj+uvHplsE/TQ/AouyFS4q05AWNSRbvQTBXlNZ0d12uiZlCW60hcn2BxkU1U1GI0krpOHz1P6AhzlG5TBYBhYgCpRaTfn6hNH5PePtzTZxM1n7Wvc4TUYHOUoXPXjyJUzSVTnRZLrLHgOazJ5angZmpmeKTSDFolYi7z+rSCXrwqQ8GEg/OVQC9w0q9e4VsnMOpaKZ","iv":"i1JVGJVkv+ZiNbEI","ct":"ESgJONMfpfnQE0zkj6y63bBJePhbeLbvVCLUQ1E44vf4dUkxW89/X66NkhhVbyAxf28Xh7KNIfQQGSfLffU/SBOSTTxNaP7uDNv2Cm3EWhuzPgwrz0mViRISneEWOWu2K8PbQBnTz1LzVsi7b1/usw=="}},"source":"메모","scope":"company"},{"category":"공부","date":"2026-11-30","text":"PBKDF2는 반복 횟수로 비밀번호 맞히기 속도를 늦춘다","source":"공부","scope":"personal"},{"category":"생활","date":"2026-11-29","text":"겨울 타이어 교체 알아보기","source":"메모","scope":"personal"},{"category":"생활","date":"2026-11-28","text":{"locked":{"v":1,"ek":"bzYPZpY858ACUwevwyWcQdCpCVRLgpP51pJrsTsItiFl9ccYHQPmcWt/uPIG9g8SPilc+IhvZM+HSEru29/Yq6YUp+7mgiRDX3kiKNq37FVL+DlweSIsi0FeL2Vfp+vl3kMEoWsM1wmqyta592cMIhSIqHVb/H5vuuU7xLU90K/+HTTnMbuAD6Dyynogk0FqECLm9pbrB8gHeVcAVcM8RlJgF08DAOQjF4not8BKqegktt+dX5DU6XdlcNLxx+npojNui/UzaL4tVcUPuetNaPG+O+muPNAMKCSDgzbnua3jgOFmw7/uTakYSgIUIxQWj/1/vvmyUbmPSYuqs3L1lvPk4+kov1Bz73w7a37fELI1drk+WFqEULEQSqTGyR0AmW1gBpeETOAzRg+ZmvFnY9WOgM2nGGCmOVTeKgxW4S4Vn8HqHXOrCizZWVAdhGapX8sYxDy9g9TD6ctnqaz8LV8INbN8kLaOGR7VeEvGqtrPUM6VnLJAr0k6S6Nycm8B","iv":"BpOBfDXERHjirASP","ct":"W/HWZ6Hp/ZILflod6jwnp5CpDpfC55wk54p0N1RiFdKUDPNx7ZwPWnvqHQKTjnFTQl3zqwVy9iTNU/8+r710kyzgwxDAl2+ksLRAQ/+IyRY="}},"source":"메모","scope":"personal"},{"category":"아이디어","date":"2026-11-28","text":"점심 요약에는 '오후에 할 일 3개'만 보여 주기","source":"메모","scope":"personal"}],"meetings":[{"title":"주간 생산 회의","date":"2026-12-01","scope":"company","decisions":["교대 인수인계서를 새 양식으로 통일",{"locked":{"v":1,"ek":"CHsdcTVA0pr7KtH/6+YTrjorCF+y6WV2VUZDsGV5dc8Z1d9+dJu+/MeVVRPtouK2A3G80cFJ5wrEX7jDTl2V6qhU4A8xzFXdg7UsvJKMSzzOnCAGPt5M+s94DBjZDo2WxqtL23naUhwSApz8uItzO6DVqBSpk97myFenZqXvjTEfZ5Je4tj8WuCAZ553z0GHyqfnFgIVBqn6pRp+wp+LeOUpWoB7213GLUDh+dTCd3zV8xs4W14tm8swE72BESWCcHCQKbNeoOZG+7mI0fHK6b1UECgkv+YHVDE7klTvNjdYtu6eXQv4hGMwCPmNxmfW+IGxGcJb9k1A12wEwZysY0GDPFataqy76drSQuA/Kup6EbnG0nSWeTn7O7c1KMDMU+yHnzqlrsy3VZ/Dyl0fCAmt8REihq9diNUuqe4WD6RsIsGCTZ9gNtE48UAkETUJChamU5+UuAg+SAX8yYz9mJ3ZU24Bc8Sa9J9ftwvVydFp3RWPd32dvKGfEhIQPdn3","iv":"IzEHTdk2asb1k0Xb","ct":"v8wWbdZ/jvmiANdy9HJPS2s2CauNrZ2jaGjKM7qSbd2ADdlb4a62K4qMRI6OcissaoUI8N1ygcis+ChtoO1ZEQr6iijIz0FL1Dktt6oWZns="}}],"todos":[{"what":"새 인수인계 양식 배포","who":"김예시","due":"2026-12-04"},{"what":"설비 점검표 양식 고치기","who":"주인님","due":"2026-12-05"}],"next":"2026-12-08 09:30","issues":["야간 결원 때 대응 순서",{"locked":{"v":1,"ek":"WixNnRmP8UOvnkBh0zTr6Da58UbhTNrn3gdZvO4EtCN6awcHF5iDEzns70LFKy2nApDfTqXt4UAnlscIsicMhoj4gdmRAwWXUbUxC7lMY3rnnZye40xi2tXzSXtjT2UK8IWYJf+aqjk5nvUbeydUW0i2zhoAHvpo6K9q493uldh2OCz7dmZEZlkTrltWmJXImCqnFvzEKBZsR5E7UcCukuMgqW5/DLCN+NmBtseU6xD2FiM60nV+ROuE2EnJ4n4xejV3kwLXbyq+204Z9XyE8mXTdK4o86vCSuyXeCjaMN4z9R4DBOVMw5JJH9F/IqxwKIpWqQyjyLei8v2TOzpRsZZEt6GnLloi11DvOog31t4d8P+Nla1Gt3nGvJAXKdNXeEWywCp1EDqx1Oq5oE88ZfTFAyqf1Zq7ZhJrv+K1Nln2zzL543lyphFw+Z4BnbfLPoMITqSATuNfXU7hF/GWsL8lvIloHgPe78nNPxCbouvLF8DZfRuu2kxfuN1P8zbF","iv":"DTYskpu9amqrRmsF","ct":"sC2olI4w6u5e2dXD0xPmHudvS8VIQLDyl4aKEeoKtvrBN/L1qTIyX7O6BaLVkP64wmlgfcgbfaUKwOIhdAzxrvbfZay7IY4mafggehXlMXU="}}]},{"title":"스터디 모임","date":"2026-11-28","scope":"personal","decisions":["다음 주는 재무관리 5장"],"todos":[{"what":"5장 요약 나눠 쓰기","who":"박테스트","due":"2026-12-03"}],"next":"2026-12-03 19:00","issues":["모임 시간을 30분 당길지"]}],"study":{"goals":[{"title":"정보처리기사 필기","kind":"자격증","target":"2027-03 (예시)","progress":40,"note":"오늘: 데이터베이스 단원 1회 풀기"},{"title":"재무관리","kind":"수업","target":"2026-12 기말","progress":55,"note":"5주차 강의 남음"}],"log":[{"date":"2026-12-01","text":"정보처리기사 문제 30개, 정답 22개"},{"date":"2026-11-30","text":"재무관리 4주차 복습"}],"books":[{"title":"예시 책 A — 생산관리 입문","status":"읽는 중","note":"3장까지"},{"title":"예시 책 B — 습관 만들기","status":"다 읽음","note":"2026-11-20"}]},"people":[{"name":"김예시","group":"회사","scope":"company","memo":{"locked":{"v":1,"ek":"PDsez/jUPG5zWBqZBFSv0tsK/okFUHohmWTMKHOyELu7yaj4FdhDQjeJfSMUcUwPxCFiRHRv3wBCdcb1OCENoBa228iDAhnf1q38Uc/dwLMZLMLspr3nbYChL5QdfJnmiRjawMJ6rOy4GtZ/qUTTlbr3xdp306GOaXhCqxCMNj5dK7AzHPVxN55RL3Pcxxwhz9KIE7VxhvrJ8cN36/pOW7FNaIY4gr0d7weJIF7A9bupoEV3a4IUdswrpQOCyrP3fB2b78Rjiybl8nVxY0zVZ6zzT87y/6J5fwfatq9mX5KHvcH0BF/SSE35W9tGZ288mkJMM54Pdl0Sq7Fi8VuloGb/gKC4QBYZjBcBrkfqJp4y4yMIJH6VU1reK7o2qK0oeEuz5eDS6C8ocEkL+9yGrBWuGkj/ci4klLY90imj7hxIaRoFVwxJbvH5uJhvwzHjepF3fXRnupSqf5EmgjxT4wk/YdhzYTveiF6cIYuvTLfdaUTJIV4kqV4cDztthmN5","iv":"wVSLFa0MMj31qOj5","ct":"Bgyaa1q/DI6I0VnqDxuFo+xmMRHhijrlxd1REGRQPKKW0X9pzLiF1emaxRDNsbOkR3hLm0UGzVLxBE0HGUXtogYqKFMoUpVuONgevy94HJLCehCONXKbk3JvHYhacHqYVQEFf7dRpqUjam76NQLwqQ=="}},"contact":{"locked":{"v":1,"ek":"Yf5oEIK/DqZnzf0tPzcomJB2KSVI50xTQYtZ9eKkSgu9Lj3miVVj7M1VdtbasIWe9icujEkgZ2DGNZr2V0TXckG1kmPh1wJPfZ/SeTkJBAwcodH1b5+5GK8h/o8hfZSbJfNhQIg2vetX5KYY8lAKLQcDYpVz2Inu71e8PgtmX18lo7Kmdsr+R9yX6hHamZCYIt1XcLmtbzwPsdwsyAK9Zx5xXB4F//OWtvKtn2iuWbhCF+i0ZUCVLtOOm1PPxEP5NdL7Pno+sGGcIxWcyZHHGWZ23JspNWCL5Y8636GrSvNK/3vyNsC6y272zFQRvREWbqlJ7PqTV0V57tfqLK6+HE++3q24Y2CJs9xwM18a0sWMBCo0cUAWOp3w230WjbGgkhfPPTR5tZTpawsdMwWI4Ndv4LCgbIquz5CzvSAViPrDzdmQq5GhmGilqFOdbb3isVFOQqS3+QbE10ItKmD9fT7wEuy7b5hATgqmV+4IsXApzzdJgoSQJdqFqUqcx5uR","iv":"sR5J9K189nHrz8k/","ct":"puEA5ZgvT05fVsp9ltRmBP2XQsdOVbEFYS/akqh/8amiBql/KFfrKOX4ivdEqmBG"}}},{"name":"이샘플","group":"정한 사람 (바로 알림)","scope":"personal","memo":{"locked":{"v":1,"ek":"LoO31w49NKwEd75YUXcxX7MhrLdJoKBPJv/9HqGdjc7H7tM8+j7qAPjAjbwOXMNvIeCPIfZ4+wfkhXThTGiP8IPdI6z6wXiARI6feQcIPYauPo7EbBBeJB1JKhKcEnTp9zhtLNsG7Sc3ErvjGCDhwd9Og6vEoQiK7IUyaocdpTlMl6Ly5WlJF5nAT6QFZq9cmAaCyT3QVWMTdrEwAO+dWLTlYtIB1kyl8SzC8d2SfMKvX8UgJppHRc73pno72c/ntq61P+xnVPiLuzVxHnp7G4/im3XTxUuZMNdRlDgrLfgox7Q9pPLeooykrxyvYj6DjTQ0dMr/sUKTV2duzswXjjKMpnVGTY+am26kOrDY/HbW2rvYwnqwDKgLG7E3ZoU5W/ZBOdovExS1spwbSVMKXuHIazx+3PdCbZpvegneH++x9Xrst9/jUOiC5qCkuGv/MlMUZaHBRTjR7ByruN2lCm1ogIvueKMfWEs6ZdQNbkCpqzad9pKA9hkaW1xqhS/V","iv":"2Ycyev03+yP63RVP","ct":"kbPH5V2O4z7suH2BnT5+osMZbkcvyx4O+XG5OyB1lQJTGOi48HV+sXOJegeSW8dmfcx3skHDMmatu4EVBoQoQuXwCyxc707/NtmqE7CHD4o="}},"contact":{"locked":{"v":1,"ek":"V0yhiFlI9ShEepk2Gk6NjPNGRVHIa1rBo8/cTvsNnysG9nibYs84pJhUkFLYnqXs8tcGdDvgpoxDlq/SS9K1Qmd54IzhJznOUSP23TBravxs1ysdYxM+a3mp0Vm6fCKvatBWuB5/bxj4ty2NpCUjVVaVyZ2vaOd+AGN8+x0RzbZKpoR91MKanlk0u5HMhpAf+uaLsxKkazjMkSsZTKZhVf1snP98yNvC2JbIyymxtx2GQooZ9v5oy4KeERIZQBomMiAqd6LHXve6m9JaFYUs7SO8EMAi5jruMNb2TRfNa2Ksdk62ZNEbPuA+ohf14GpRKo8ncknJ5PbdsO8Ewh5EFhQiz0GYefZ3SJtimzL6PcTHKw4xv1Fj+3chNGLmsgy3WuBtIjlMqs5X6Kg4p8urbghECZFxO0ROeSKs9sZ/WXn9MI6aa0iJtxpAjdt+RDol4VVTFoxaTtEXNyJz70gcL914z3/ewvHI6NOepjRsmMggK6JNAUbINTlX4VyHpFcr","iv":"XpL8lW0l1rhtVXl0","ct":"naCQaOYps0Jdbb7DM0B3OheSxbXYL7WBPKpsvCy5/iikXCv9UgVSIOswSTlqcKOH"}}},{"name":"박테스트","group":"스터디","scope":"personal","memo":{"locked":{"v":1,"ek":"oi/WA0spmUcEHBOjHaLv98hGZ6/g8F8K+g0HpWmvG0PawRNFNquU3JPFaMlZA4Y8Lh9dfr4wMm7HSEkcOnMaKuLHmwqSoQhmGlJteZJwoTGE6isr7ZTN2pbCBOWCR8aShkYy1NUkXtnSfiGg9hxxiTO2w1VRF/uAdnptVNJJpd2YO46CaNE8yVou/7OupI20ZQHD3NFprgMoScLFOx4n3cK9FjHznnAL3fMYSurrQ50CON0BR7stUB34UnHTccP0pJhx2HWd/eZuVlfkVhFubTEiMhDDmpuUiGPeh4RVmPnBBjvBu/Fmui/IHg/lr+L4UaKDQJQwRJAGWBDBl1YhMl+BIcBsWtL/5N/Ck7QjBqHvzWdyKtgm06ZylbJTTOMrCl6CZkkV4xp8+LvroyhmkPwuLIX1Ci/KiaYmSX5XP9Ak/mmkJ8/McyiQ9uj0pUL5imr1Otm+vTVWpRN+wHl29b7UqWP5pMt+v5zybljY7Mw694vH00jP0yrxG3k+KTFB","iv":"BsCBy53eu19fGTFX","ct":"EVrJqm2xpBdTgpJzwn5TLzVXNbB5gzYnxbEPbpv0tA0wSuydubOz06w9yBQ8Pl2VfL11klvwL0Qj3vp0mELrpbjSMjnxl+jmSIh3+hpAch0="}},"contact":{"locked":{"v":1,"ek":"Q2nTNFg81m8YQsiPDAKmXGCy0x5IEodtiTv4LNrKD7lx6kjbZKaGRIONdkwO73LzW81uVIaMenjEXkqkj6FI9JxlkUQhCjLlxBmKfN/VtkgDnUnE7h+mGC670QWHX4bupY2S6Y8xujTxCQfCbfLA1uiNqu22CbEug4nemS0/qp8+ww4cMtMvFKj2SkP0I2S3aCRiR8OkKmqDfGZaPGSWFbHZqJNmQlQbIRZn1GyeN9Vi58Z8YYkfIL5a/dMewerkdT7OQ0DGi/MZ5CPBNI0NzVi2PrT5qNnrhzYCluWk1L6AxwzklyBrRpY6n2LvQ+Zee0I31W/urYnL6VbRhaGLt/1UHDzz6rgpXBFNzALhWX+pOZHOqEcQD/ZsDCFpaYLgRGotFNGMYuVyxa/dI9CnHthLgqirFKj6zui9hOOdFROFlqWdXCP2f/aTGd0/5K5VWgVjeSWtC0pbumFfs8RjDtybmX5iqOn9MnKXWoi3Q85PLwO4zXfDzTni7BLKZrJF","iv":"/8AHGdW+IvwcbItL","ct":"KWVfC8FGmaiVuJ8vCIxkBeqhQYM3pjIP15X1xOqN3JCiQBYlN7CjvNaxiI2jVcIw"}}}],"money":[{"title":{"locked":{"v":1,"ek":"ZTwnZ1RCFKhROfirtzZXUsT7T+CEmZ4m3h15W1utF5JSmAfHuiD7OXQHpAoALrsn4JMSnfZy9EgJsMUegMXV3n2OPPQGa1Zn1Nevl8QRp+7jW7SADHEs55geximyvBAmS4w4pAI0iwboLIAc3RAvb1TakGjGQbnGeUEJ9HFXHWqzj8mFVt0/ryj/Phhubb0I/qACr6TnSZ7Pw/ltfHooQI1jfD8Uv6rnpRFU9PKIAly2Q4A6/Pq24uVwWg7lyxavUPTr26bVl3CZg90SnWRYt3oYN/bdw6Dkr7/7qczCIzWC6LkDbcU+VZvzJOK2n1bLZuF/8TaBDs90CMMgMIotG1drDMZzkC3QkZtSWnDW88UraoHTdjONNO1/zFdGlOMOP3vbJPlJNk2BZ7Yo0+UYp4KWM7bkDfNaScrmOin0FMel0NJxX3JDmwUsQzf4ASYp40NB/aFjm75Ll49BMDklbCwVJn3a42JbF842wxrlnFul5POTOrd1l4y8Z3qmaXrE","iv":"r2lG0xwB0s7Tzc6t","ct":"KlnTJRsbMVSHKtoZgU9aw5x04MLR6iYBV2dzHH7yyKoTXMnjkxqILfNF13iv2Eaj"}},"body":{"locked":{"v":1,"ek":"jPaJSXp9A+jJbRySSnxe4KaKjDn/JcvpZEfszp9GuLnr9NuCQCPa0BBIuiFJBUIIKTRqhymxtq8idFA0YAVIzmhUwDOg3qB82RrgKkkK5Na6gBIxLxCl3OhUjCeW/C0g+98rhce+R8Gh/9W9YOGQJ/RNgGOTfC2PdPXFD/qCpSHOI56Flsib30hgj9wISzQA8ObgjRJr8z/P+ysIOJ5JMDTxyOzkuUhyqGma45PdI9ml/zUafM0S1C2PjfJJZN6u2Mnh1QkOGMSwt3o/zwvohVgOKcyc1e56i0jxKKNXeyCtxvROBiwJnYQWw4FD0JX1xLKajhBxQPC4dNe8saCJTBbTQNeTGdaKUFZpi45cXZlSobLsk7J0ugyfnBtN3aTdvJDoOCStewcV16G4GNb9pPldu473KLQ3EGnF6m7nW/vLn8SQtCBJxzBSGqsxYlK52YyXx8ri7ingmgupELw87Bde76UrkOibD797cZ5Uopm8KlkYRWfVDMu+i0TniAC/","iv":"lxjaTHJ+dMz+uI8J","ct":"fwxguP07o+Cp1AWDHxSR9nUZ7M/FaN10EW+2T5Jae0vHG3oxeGJfbCJ1c5RqpJalAS56Nij2cW2grTrjniWAy36KpUSntRZiuIuPspfx3gI="}}},{"title":{"locked":{"v":1,"ek":"RcFO8oFeQJm7qqS1chpcx7EpQl1PmlUNqeLhnLjvHo/BPmVFBP0djSgMOPWQEgpA56J50rL4nx6JE8w6b7DYXKza/mqf4I6GpUEFxnqrp3tArgc8+bis4UDay2RpziRlLs47tj9tHIL96WQGV9xNnuKIm08VeU0SJvqiYoC1F8WaY7EYYoozOgFEa1tQjlxUKR6bEKNhqP0fTIEs4D8wumGGtO2RuZV1TkI1KGABgJIXQiQ4nYeFhylbFORjzHvQ/tNVOrA7EUD5HsCMCehXS90ktzbEDCtNycX8X2M0vON+2SelFQDAKn7Q3qJrBkMMFXDgTI2gfJ7N1HJnStX9ngm5SU2AIOpk5GIoJCroneE8cDQ7J+0u8fCVAX0Jay3SlGqQRLqKflMj+AtebwfsKq2nAjiNhaCaYokn46//lhJYQk9kulFhO1YK0TLRjkGHRkqoqJaeLQgNtDFe9bxvRioq1kln/pGXmDgwRk/R28lqPpVef31woA79NEOBtRhb","iv":"uwW4eCLXlTCg66Eo","ct":"efBkMPJ2J+eiH/S0c8lvBMGVUP4jm+t9qRIYvxWbxDtEqmOfoD5H1gg1jfPZ47PT2egGbIzfCYslOhPzMwSKB7YO9W0uq/ZSVilQALOXacA="}},"body":{"locked":{"v":1,"ek":"kSTyRNHE9wqTuWKdsV3D2RBykG30/OVkAXjciSJRTIsVvA2CCmZwe61Ws18YD+O1+5r4hYVYK2uXEgUfHqhMiCcqvm7+gJqDfnMlc43BMLrraptrLplKMjjGl5LZdOl/5rW+f7o4ZeT44z80CuKWe2wl0lKM8I3jQOPc4n27x34lNhXx65OMBs8Ym+6yPfIdPJPU9k7s6oqb2EZ1UQlBnf14xfqL319S344afP9Ubenbvn5GTzOKUBIgnVD3Ubj0IR8m32Qp2HiToDtxpG2bVRTgZzQGVLi1+CwSJA6XjkSfq1RQPn2Nc0ix4Hb91kP7Wgtx2SvAs1ESHHFW15l2J6S7SpayIforXogJpg2vT36/VT7qWd3OMELoKliYs3Hjh86Jqxg6MZdAYnmdwrdbOTsyF5XYnLGpECVb9Hfx4/FoDYjaWN18yCQL+bPVhocrqDTu+NUZ+npdKL4xyJWW1z95oahwaTHdfznF4FZHYTGmj1K7iUK+rO1p3IRKNhmR","iv":"YDxy67YekYDEK9sK","ct":"DELjqgtrQZCBLut4M+ftj36NZN5gLkkMV9NE7kB+fofXTN6RuWZAeSb3UJPF2nxv"}}}],"ideas":{"nodes":[{"id":"w","label":"왓슨","scope":"personal","center":true},{"id":"brief","label":"아침 요약","scope":"personal"},{"id":"lock","label":"문구 잠금","scope":"personal"},{"id":"alert","label":"알림 3건","scope":"personal"},{"id":"handover","label":"인수인계 양식","scope":"company"},{"id":"shift","label":"교대 알림","scope":"company"},{"id":"study","label":"공부 기록","scope":"personal"}],"edges":[["w","brief"],["w","lock"],["w","alert"],["w","study"],["brief","alert"],["handover","shift"],["shift","alert"],["w","handover"]]},"deleted":[{"what":"겹친 할 일 '보고서 초안'","when":"2026-12-01 21:40","why":"같은 할 일이 메일과 회의에서 두 번 들어왔습니다.","who":"주인님 지시","restore":"왓슨에게 '어제 지운 보고서 초안 되살려 줘'라고 말하기","keepUntil":"2029-12-01"},{"what":"개인 메모 1건","content":{"locked":{"v":1,"ek":"WPbgSho8LMYLT3E2VnFxGYkxNO5rSG5ZY8Aml/DdR/a/o2Ruqxr5pi3HH90Z1vIbypb6CXRC2uAIUAw8JFDPfcCwP+O3JOSjHMHmN6Z2gp8uqm4Pl3AQhxtyQ8W/4hPH+8Dd7bUTAPyhVxNWoQ3otR1iEq+ww/NKcA118/7seF5Hu/56iofu7boDvUw9eUkxhAiVDvzht0bH2sR5FAoVnfINKXkhI/OGOBOI/8sW9fMjfhYNZqKGmMKn4fEiroqASL8aQ3534c/sh/gPTk3IiOU3e3ttoLC5oaKcv8dfRARYBVN+JIuGLBvMC72WyeoLffQmTB9BYLkOU3m2HNpB1NcTzN2GBYpq8ISQleifH4DV+nyq2BLjkK2XXQCxj7k3TN/tZfMhGTfHv9HkHEx4oJm/yaMZ0c9OqDwmIyd2kbV8dkrCrqQ6+fKfraAyUwevGewWmks9pOkYqQ6cZGYaJ5xVusNO+LXNz1fNrS2dqJQNmoyk49rPvD89deeVvV2i","iv":"EpHaTRi7T250Le6y","ct":"/bnSL6Z7AZ4bqUh3V+1L5U3PcBaX1WIN4lDHjylr3cvv+W4T8eqD4EbZuNM2MJrYdAprK+ToVBp6wez19tkijLdYNajuHxqhZvNDKz+i/E4="}},"when":"2026-11-30 22:05","why":"오래된 메모 정리","who":"주인님 지시","restore":"왓슨에게 '11/30에 지운 메모 되살려 줘'라고 말하기","keepUntil":"2029-11-30"}],"lock":{"v":1,"alg":"RSA-OAEP-3072/AES-256-GCM/PBKDF2-SHA256","pub":"MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAo9GyQqCQngQT8qL7lFHzIevXrRP9ibKrsElO/724HtFwFx8jn2s/6DKjf1gu4/LP6LwaeUMXOyieOTJkiZNqbghmk+hoEuY21XZCW5CNytmCZe+PcFP7yc/ipinmWcNC4m4aguqbNwnfMoydNpCEQyHTYtkXdyAnJlsJnh6xpZZpIwOclohMtgnOK7YbmGCYF4uKNIfTK7/FsltjmxrI9dLKba++lXyyfztjMxGpKUzqtQW9Qugb5hSyssAA2Sqy/2/P1Ad+Qn9+mY0InCY61p+5h2zEXYg9hMBtu3hVI9SEcF/VGELiB+bFjnUd5ORVH2C3DuCBgHTJcXGfsEXk+GLiZc/6hu8mZ+Wj8rPpE8uT1t6hmk//ChB5jDGTR6YWiRgg2HzdzM3iXfqWZdlNpGQBzC923yxIxbbRSFjPVJuU3nEDLQDXuMgW5Dp/D1O7rcayCCAj7klzQZGtrxgmMMNOFGG+r8lyO/d+nEf246/3okr/myOhyqb/m613PNvJAgMBAAE=","wrappedPriv":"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","salt":"huUI34JpfTiI7ui0V2mIGw==","iv":"WYCDd3NmA+6Yw6sZ","iter":600000}}</script>
-<script src="config.js?v=2"></script><script src="supabase-data.js?v=2"></script>
+<script src="config.js?v=2"></script><script src="supabase-data.js?v=3"></script>
 <script>
 'use strict';
 // ==LOCK-START==
@@ -302,7 +374,7 @@ const WatsonLock = (() => {
 (() => {
   if (typeof document === 'undefined') return; // node 시험용
   const $ = (sel) => document.querySelector(sel);
-  const state = { data: null, fromFallback: false, page: 'today', loadedAt: null, closed: new Set(), opened: new WeakMap() };
+  const state = { data: null, fromFallback: false, page: 'today', tab: null, loadedAt: null, closed: new Set(), opened: new WeakMap() };
 
   // ---------- 작은 도구 ----------
   function h(tag, attrs, ...kids) {
@@ -633,6 +705,160 @@ const WatsonLock = (() => {
         h('a', { class: 'btn primary', href: 'works/', target: '_blank', rel: 'noopener noreferrer' }, '외부 채널 열기 ↗'),
         h('a', { class: 'btn', href: 'works/?demo=1', target: '_blank', rel: 'noopener noreferrer' }, '예시로 채운 모습 보기 ↗'))));
 
+  // ---------- 숫자 그림: 세로 막대 · 가로 막대 · 계기판(원형) ----------
+  // 규칙: 막대는 얇게(최대 24px)·끝만 둥글게, 격자선은 연한 실선, 숫자는 글자색으로, 값 표시는 꼭 필요한 곳만,
+  //       마우스를 올리거나 눌러서 값 보기, '표로 보기'로 모든 숫자 확인.
+  const fmt = (n) => {
+    const a = Math.abs(n);
+    if (a >= 10000) return `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만`;
+    return (Math.round(n * 10) / 10).toLocaleString('ko-KR');
+  };
+  function niceTicks(max, n = 4) {
+    if (!(max > 0)) return [0, 1];
+    const raw = max / n; const p = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw - 1e-9);
+    const top = Math.ceil(max / step - 1e-9) * step; const t = [];
+    for (let v = 0; v <= top + step / 2; v += step) t.push(Math.round(v * 1000) / 1000);
+    return t;
+  }
+  const topRound = (x, y, w, hh, r) => { r = Math.max(0, Math.min(r, hh, w / 2)); return `M${x},${y + hh}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh}Z`; };
+  function vizTable(cols, rows) {
+    return h('details', { class: 'viz-table' }, h('summary', null, '표로 보기'),
+      h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { scope: 'col' }, c)))),
+        h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, c) : h('td', null, c))))))));
+  }
+  function vizBox(title, sub, fig, table, wide) {
+    return h('div', { class: 'viz-box' + (wide ? ' wide' : '') }, h('h3', null, title), sub ? h('p', { class: 'sub' }, sub) : null, fig, table);
+  }
+  // 세로 막대: 시간 흐름(최근 7일 등). 마지막(오늘) 막대만 진하게, 나머지는 같은 색의 옅은 단계.
+  function vizColumns({ rows, unit = '', target = null, label }) {
+    // 화면 폭에 맞춰 다시 그림 → 글자가 작아지거나 커지지 않음
+    const box = h('div', { class: 'viz-cols', role: 'img', 'aria-label': label });
+    const draw = (W) => {
+      const H = 220, L = 44, R = 8, T = 24, B = 26;
+      const pw = W - L - R, ph = H - T - B;
+      const max = Math.max(...rows.map((r) => r.value), target || 0);
+      const ticks = niceTicks(max); const top = ticks[ticks.length - 1];
+      const y = (v) => T + ph - (v / top) * ph;
+      const band = pw / rows.length; const bw = Math.min(24, band * 0.56);
+      const svg = s('svg', { class: 'viz-svg', viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' });
+      for (const t of ticks) {
+        svg.append(s('line', { class: t === 0 ? 'viz-base' : 'viz-gridline', x1: L, x2: W - R, y1: y(t), y2: y(t) }));
+        svg.append(s('text', { class: 'viz-tick', x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, fmt(t)));
+      }
+      const every = band < 34 ? 2 : 1; // 좁으면 날짜를 하나 걸러 표시
+      rows.forEach((r, i) => {
+        const cx = L + band * i + band / 2; const last = i === rows.length - 1;
+        const hh = Math.max(0, y(0) - y(r.value));
+        svg.append(s('path', { class: last ? 'viz-mark' : 'viz-mark mute', d: topRound(cx - bw / 2, y(r.value), bw, hh, 4) }));
+        if ((rows.length - 1 - i) % every === 0) svg.append(s('text', { class: 'viz-tick' + (last ? ' strong' : ''), x: cx, y: H - 8, 'text-anchor': 'middle' }, r.label));
+        if (last) svg.append(s('text', { class: 'viz-val', x: cx, y: y(r.value) - 8, 'text-anchor': 'middle' }, fmt(r.value)));
+        svg.append(s('rect', { class: 'viz-hit', x: cx - band / 2, y: T, width: band, height: ph, tabindex: 0, 'data-tip': `${r.label} · ${fmt(r.value)}${unit}` }));
+      });
+      if (target) {
+        svg.append(s('line', { class: 'viz-target', x1: L, x2: W - R, y1: y(target), y2: y(target) }));
+        svg.append(s('text', { class: 'viz-tick strong', x: L + 4, y: y(target) - 6, 'text-anchor': 'start' }, `목표 ${fmt(target)}`));
+      }
+      box.replaceChildren(svg); box.dataset.w = W;
+    };
+    draw(560);
+    if (window.ResizeObserver) new ResizeObserver((es) => { const w = Math.round(es[0].contentRect.width); if (w > 120 && String(w) !== box.dataset.w) draw(w); }).observe(box);
+    return box;
+  }
+  // 가로 막대: 이름이 긴 항목 비교(쉬프트·설비·플랫폼). 큰 순서로, 값은 막대 끝에.
+  function vizBars({ rows, unit = '', label, sort = true }) {
+    const list = sort ? [...rows].sort((a, b) => b.value - a.value) : rows;
+    const max = Math.max(...list.map((r) => r.value)) || 1;
+    const nw = Math.min(14, Math.max(4, ...list.map((r) => [...r.label].length))); // 이름 칸 = 가장 긴 이름만큼
+    return h('div', { class: 'viz-bars', role: 'list', 'aria-label': label, style: `--nw:${nw * 1.05}em` }, list.map((r) => h('div', { class: 'viz-bar', role: 'listitem', tabindex: 0, 'data-tip': `${r.label} · ${fmt(r.value)}${unit}` },
+      h('span', { class: 'n' }, r.label),
+      h('span', { class: 'track' }, h('i', { style: `width:${Math.max(1, (r.value / max) * 100)}%` })),
+      h('span', { class: 'v' }, fmt(r.value), h('small', null, unit)))));
+  }
+  // 계기판(BOS 수도광열비 계기판 모양): 0 → 끝(목표의 1.25배)까지 270도. 채운 곳 = 실제, 눈금 = 목표, 바늘 = 지금.
+  const polar = (cx, cy, r, deg) => { const a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const arcD = (cx, cy, r, a0, a1) => { const [x0, y0] = polar(cx, cy, r, a0); const [x1, y1] = polar(cx, cy, r, a1); return `M${x0.toFixed(2)},${y0.toFixed(2)}A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)},${y1.toFixed(2)}`; };
+  function vizGauge({ title, value, target, max = target * 1.25, unit = '', higherIsBetter = true, note }) {
+    const cx = 110, cy = 104, r = 80, A0 = -135, SPAN = 270;
+    const ang = (v) => A0 + SPAN * Math.max(0, Math.min(1, v / max));
+    const svg = s('svg', { class: 'viz-gauge', viewBox: '0 0 220 186', role: 'img', 'aria-label': `${title}: ${fmt(value)}${unit}, 목표 ${fmt(target)}${unit}` });
+    svg.append(s('path', { class: 'g-track', d: arcD(cx, cy, r, A0, A0 + SPAN) }));
+    if (value > 0) svg.append(s('path', { class: 'g-fill', d: arcD(cx, cy, r, A0, ang(value)) }));
+    for (let i = 0; i <= 10; i++) { const a = A0 + SPAN * i / 10; const [x0, y0] = polar(cx, cy, r + 12, a); const [x1, y1] = polar(cx, cy, r + (i % 5 ? 16 : 19), a); svg.append(s('line', { class: 'g-tick', x1: x0, y1: y0, x2: x1, y2: y1 })); }
+    const [tx0, ty0] = polar(cx, cy, r - 11, ang(target)); const [tx1, ty1] = polar(cx, cy, r + 11, ang(target));
+    svg.append(s('line', { class: 'g-target', x1: tx0, y1: ty0, x2: tx1, y2: ty1 }));
+    const [lx, ly] = polar(cx, cy, r + 28, ang(target));
+    svg.append(s('text', { class: 'viz-tick strong', x: lx, y: ly + 4, 'text-anchor': 'middle' }, '목표'));
+    const [nx, ny] = polar(cx, cy, r - 30, ang(value));
+    svg.append(s('line', { class: 'g-needle', x1: cx, y1: cy, x2: nx, y2: ny }));
+    svg.append(s('circle', { class: 'g-hub', cx, cy, r: 5 }));
+    const [ax, ay] = polar(cx, cy, r, A0); const [bx, by] = polar(cx, cy, r, A0 + SPAN);
+    svg.append(s('text', { class: 'viz-tick', x: ax, y: ay + 22, 'text-anchor': 'middle' }, '0'));
+    svg.append(s('text', { class: 'viz-tick', x: bx, y: by + 22, 'text-anchor': 'middle' }, fmt(max)));
+    svg.append(s('text', { class: 'g-value', x: cx, y: cy + 50, 'text-anchor': 'middle' }, fmt(value), s('tspan', { class: 'g-u', dx: 3 }, unit)));
+    const pct = target ? Math.round((value / target - 1) * 100) : 0;
+    const good = higherIsBetter ? pct >= 0 : pct <= 0;
+    return h('figure', { class: 'viz-g', tabindex: 0, 'data-tip': `${title} · ${fmt(value)}${unit} (목표 ${fmt(target)}${unit})` },
+      h('figcaption', null, title), svg,
+      h('p', { class: 'g-delta ' + (good ? 'ok' : 'bad') }, good ? '✓ ' : '▼ ', `목표 대비 ${pct > 0 ? '+' : ''}${pct}%`),
+      note ? h('p', { class: 'g-note' }, note) : null);
+  }
+  function kpis(items) {
+    return h('div', { class: 'kpis' }, items.map((k, i) => h('div', { class: 'kpi' + (i === 0 ? ' hero' : '') },
+      h('span', { class: 'k' }, k.label), h('b', null, k.value, k.unit ? h('small', null, k.unit) : null),
+      k.delta ? h('span', { class: 'd ' + (k.good ? 'ok' : 'bad') }, k.good ? '▲ ' : '▼ ', k.delta) : null)));
+  }
+  const demoTag = (src) => h('p', { class: 'demo-tag' }, h('span', { class: 'tag warn' }, '예시 숫자'), ` ${src} 연결 전이라 모양만 보여 드립니다.`);
+  const days7 = () => { const b = baseDate(); return Array.from({ length: 7 }, (_, i) => { const d = new Date(b.getTime() - (6 - i) * 86400000); return `${d.getMonth() + 1}/${d.getDate()}`; }); };
+
+  // 생산·공장 › 생산 현황 (예시 숫자, BOS 연결 전)
+  function vProduction() {
+    const days = days7(); const prod = [352000, 361500, 348200, 366800, 359900, 340100, 361200];
+    const plants = [{ n: '클린허브', v: 152400, t: 160000 }, { n: '광명', v: 118300, t: 115000 }, { n: '화성', v: 90500, t: 95000 }];
+    const shifts = [{ label: '광명 주간', value: 61200 }, { label: '광명 야간', value: 57100 }, { label: '화성 주간', value: 48300 }, { label: '화성 야간', value: 42200 }];
+    return card('production', '생산 현황', '오늘 기준 · 단위: 식판 개', demoTag('BOS'),
+      kpis([{ label: '오늘 생산량', value: fmt(361200), unit: '개', delta: '어제보다 6.2%', good: true }, { label: '목표 달성률', value: '98', unit: '%', delta: '목표 370,000개', good: false }, { label: '불량률', value: '0.8', unit: '%', delta: '지난주 0.9%', good: true }, { label: '가동률', value: '87', unit: '%', delta: '목표 90%', good: false }]),
+      h('h3', null, '공장별 목표 달성'),
+      h('div', { class: 'gauges' }, plants.map((p) => vizGauge({ title: p.n, value: p.v, target: p.t, unit: '개' }))),
+      h('div', { class: 'viz-grid-2' },
+        vizBox('최근 7일 생산량', '오늘 막대만 진하게 · 가로선은 하루 목표', vizColumns({ rows: days.map((d, i) => ({ label: d, value: prod[i] })), unit: '개', target: 370000, label: '최근 7일 생산량 세로 막대' }),
+          vizTable(['날짜', '생산량(개)'], days.map((d, i) => [d, prod[i].toLocaleString('ko-KR')]))),
+        vizBox('쉬프트별 오늘 생산량', '많은 순서', vizBars({ rows: shifts, unit: '개', label: '쉬프트별 생산량 가로 막대' }),
+          vizTable(['쉬프트', '생산량(개)'], shifts.map((x) => [x.label, x.value.toLocaleString('ko-KR')])))));
+  }
+  // 생산·공장 › 설비·이슈 (예시 숫자)
+  function vEquipment() {
+    const stops = [{ label: '세척기 2호 컨베이어', value: 46 }, { label: '건조기 온도 이상', value: 28 }, { label: '포장기 1호 필름 걸림', value: 19 }, { label: 'RO 수처리 압력', value: 12 }, { label: '검수 카메라 재시작', value: 7 }];
+    return card('equipment', '설비·이슈', '오늘 기준', demoTag('BOS 생산 이슈'),
+      h('div', { class: 'viz-grid-2' },
+        h('div', { class: 'viz-box center' }, vizGauge({ title: '설비 가동률', value: 87, target: 90, max: 100, unit: '%', note: '계획 시간 중 실제로 돈 시간' })),
+        vizBox('멈춘 시간이 긴 설비', '오늘 멈춘 시간(분) · 긴 순서', vizBars({ rows: stops, unit: '분', label: '설비별 비가동 시간' }),
+          vizTable(['설비', '멈춘 시간(분)'], stops.map((x) => [x.label, x.value])))));
+  }
+  // 숏폼(채널 운영) › 채널 현황 (예시 숫자)
+  function vShortsStats() {
+    const weeks = ['10/13', '10/20', '10/27', '11/3', '11/10', '11/17', '11/24', '12/1'];
+    const views = [8200, 11400, 9600, 15800, 14200, 21500, 19800, 26300];
+    const plats = [{ label: '유튜브 쇼츠', value: 14800 }, { label: '인스타그램 릴스', value: 8100 }, { label: '틱톡', value: 3400 }];
+    return card('sf-stats', '채널 현황', '이번 주 기준', demoTag('채널'),
+      kpis([{ label: '이번 주 조회수', value: fmt(26300), unit: '회', delta: '지난주보다 32.8%', good: true }, { label: '구독자', value: '1,240', unit: '명', delta: '이번 주 +86', good: true }, { label: '이번 주 올린 영상', value: '4', unit: '개', delta: '목표 5개', good: false }]),
+      h('div', { class: 'viz-grid-2' },
+        h('div', { class: 'viz-box center' }, vizGauge({ title: '구독자 목표', value: 1240, target: 2000, max: 2500, unit: '명', note: '연말 목표 2,000명' })),
+        vizBox('플랫폼별 이번 주 조회수', '많은 순서', vizBars({ rows: plats, unit: '회', label: '플랫폼별 조회수' }),
+          vizTable(['플랫폼', '조회수'], plats.map((x) => [x.label, x.value.toLocaleString('ko-KR')]))),
+        vizBox('주간 조회수', '최근 8주 · 이번 주 막대만 진하게', vizColumns({ rows: weeks.map((w, i) => ({ label: w, value: views[i] })), unit: '회', label: '주간 조회수 세로 막대' }),
+          vizTable(['주 시작', '조회수'], weeks.map((w, i) => [w, views[i].toLocaleString('ko-KR')])), true)));
+  }
+
+  // 마우스·손가락으로 값 보기 (하나의 말풍선을 같이 씀)
+  const tip = h('div', { id: 'vizTip', role: 'tooltip', hidden: true });
+  document.body.append(tip);
+  const showTip = (el, x, y) => { tip.textContent = el.dataset.tip; tip.hidden = false; tip.style.left = `${x}px`; tip.style.top = `${y}px`; };
+  document.addEventListener('pointerover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
+  document.addEventListener('pointermove', (e) => { if (!tip.hidden) { tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; } });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const b = el.getBoundingClientRect(); showTip(el, b.left + b.width / 2, b.top); } else tip.hidden = true; });
+  document.addEventListener('focusout', () => { tip.hidden = true; });
+
   // ---------- 메뉴: 대분류 > 중분류 > 소분류 (그룹웨어 '업무관리·의사소통' 구성을 참고) ----------
   const all = () => true;
   const isWork = (x) => x.scope === 'company';
@@ -643,26 +869,38 @@ const WatsonLock = (() => {
         { id: 'today', name: '오늘 한눈에', fn: secToday },
         { id: 'alerts', name: '바로 알림', fn: vAlerts }] }] },
     { id: 'work', name: '업무관리', mids: [
-      { name: '일정관리', leaves: [
+      // 중분류 = 일의 갈래(회사 · 숏폼 채널 · 전체), 소분류 = 하는 일, 소분류 안의 탭 = 세부 화면
+      { name: '회사', leaves: [
+        { id: 'co-schedule', name: '일정관리', tabs: [
+          { id: 'work-schedule', name: '회사 일정', fn: vSchedule('work-schedule', '오늘·내일 회사 일정', isWork) },
+          { id: 'rooms', name: '회의실·자원 예약', fn: vSoon('rooms', '회의실·자원 예약', '광명·화성 회의실 예약 현황을 보여 줄 자리입니다.', '회사 캘린더의 회의실 캘린더를 함께 읽기') }] },
+        { id: 'co-tasks', name: '할일관리', tabs: [
+          { id: 'work-tasks', name: '회사 할 일', fn: vTasks('work-tasks', '회사 할 일', null, isWork) },
+          { id: 'due-soon', name: '마감 임박', fn: vTasks('due-soon', '마감 임박', '기한이 사흘 안으로 다가왔거나 지난 회사 할 일입니다.', (x) => isWork(x) && dueDiff(x) !== null && dueDiff(x) <= 3) },
+          { id: 'no-due', name: '기한 없음', fn: vTasks('no-due', '기한 없는 회사 할 일', null, (x) => isWork(x) && !x.due) }] },
+        { id: 'co-meetings', name: '회의관리', tabs: [
+          { id: 'meetings', name: '회의 요약', fn: secMeetings },
+          { id: 'meet-decisions', name: '결정 사항 모음', fn: vMeetDecisions },
+          { id: 'meet-todos', name: '회의 할 일 모음', fn: vMeetTodos }] },
+        { id: 'co-factory', name: '생산·공장', tabs: [
+          { id: 'production', name: '생산 현황', fn: vProduction },
+          { id: 'equipment', name: '설비·이슈', fn: vEquipment },
+          { id: 'handover', name: '교대 인수인계', fn: vSoon('handover', '교대 인수인계', '4개 쉬프트의 인수인계서를 모아 볼 자리입니다.', '인수인계서 양식을 정한 뒤 기록 넣기') }] },
+        { id: 'co-report', name: '보고', tabs: [
+          { id: 'daily-report', name: '생산 보고 초안', fn: vSoon('daily-report', '생산 보고 초안', '매일 생산 보고 초안을 미리 써 둘 자리입니다.', 'BOS 숫자 연결 후 자동 초안') },
+          { id: 'weekly-report', name: '주간 보고', fn: vSoon('weekly-report', '주간 보고', '한 주 요약과 보고를 모아 둘 자리입니다.', '주간 요약 예약 작업 추가') }] }] },
+      { name: '숏폼 (채널 운영)', leaves: [
+        { id: 'sf-dash', name: '채널 현황', tabs: [
+          { id: 'sf-stats', name: '숫자로 보기', fn: vShortsStats }] },
+        { id: 'sf-plan', name: '콘텐츠 기획', tabs: [
+          { id: 'sf-ideas', name: '아이디어', fn: vSoon('sf-ideas', '콘텐츠 아이디어', '찍을 거리와 떠오른 아이디어를 모아 둘 자리입니다.', '메모에서 \'숏폼\' 표시가 붙은 것을 모으기') },
+          { id: 'sf-scripts', name: '대본', fn: vSoon('sf-scripts', '대본', '영상별 대본 초안을 모아 둘 자리입니다.', '대본 초안을 기록으로 넣기') }] },
+        { id: 'sf-publish', name: '게시 관리', tabs: [
+          { id: 'sf-calendar', name: '게시 일정', fn: vSoon('sf-calendar', '게시 일정', '언제 어느 채널에 올릴지 보여 줄 자리입니다.', '게시 일정 캘린더 연결') },
+          { id: 'sf-done', name: '올린 영상', fn: vSoon('sf-done', '올린 영상', '올린 영상과 반응을 모아 둘 자리입니다.', '채널 숫자 연결') }] }] },
+      { name: '전체 보기', leaves: [
         { id: 'schedule', name: '전체 일정', fn: vSchedule('schedule', '오늘·내일 전체 일정', all) },
-        { id: 'work-schedule', name: '회사 일정', fn: vSchedule('work-schedule', '오늘·내일 회사 일정', isWork) },
-        { id: 'rooms', name: '회의실·자원 예약', fn: vSoon('rooms', '회의실·자원 예약', '광명·화성 회의실 예약 현황을 보여 줄 자리입니다.', '회사 캘린더의 회의실 캘린더를 함께 읽기') }] },
-      { name: '할일관리', leaves: [
-        { id: 'tasks', name: '전체 할 일', fn: secTasks },
-        { id: 'work-tasks', name: '회사 할 일', fn: vTasks('work-tasks', '회사 할 일', null, isWork) },
-        { id: 'due-soon', name: '마감 임박', fn: vTasks('due-soon', '마감 임박', '기한이 사흘 안으로 다가왔거나 지난 할 일입니다.', (x) => dueDiff(x) !== null && dueDiff(x) <= 3) },
-        { id: 'no-due', name: '기한 없음', fn: vTasks('no-due', '기한 없는 할 일', null, (x) => !x.due) }] },
-      { name: '회의관리', leaves: [
-        { id: 'meetings', name: '회의 요약', fn: secMeetings },
-        { id: 'meet-decisions', name: '결정 사항 모음', fn: vMeetDecisions },
-        { id: 'meet-todos', name: '회의 할 일 모음', fn: vMeetTodos }] },
-      { name: '생산·공장', leaves: [
-        { id: 'production', name: '생산 현황', fn: vSoon('production', '생산 현황', '회사 BOS의 생산 현황을 왓슨에서 함께 볼 자리입니다. 지금은 BOS로 바로 갑니다.', 'BOS 숫자 연결', 'https://bos.bbodek.com/#status') },
-        { id: 'handover', name: '교대 인수인계', fn: vSoon('handover', '교대 인수인계', '4개 쉬프트의 인수인계서를 모아 볼 자리입니다.', '인수인계서 양식을 정한 뒤 기록 넣기') },
-        { id: 'equipment', name: '설비·이슈', fn: vSoon('equipment', '설비·이슈', '설비 이상과 생산 이슈를 모아 볼 자리입니다.', 'BOS 생산 이슈 또는 슬랙 채널 연결') }] },
-      { name: '보고', leaves: [
-        { id: 'daily-report', name: '생산 보고 초안', fn: vSoon('daily-report', '생산 보고 초안', '매일 생산 보고 초안을 왓슨이 써 둘 자리입니다.', 'BOS 숫자 연결 후 자동 초안') },
-        { id: 'weekly-report', name: '주간 보고', fn: vSoon('weekly-report', '주간 보고', '한 주 요약과 보고를 모아 둘 자리입니다.', '주간 요약 예약 작업 추가') }] }] },
+        { id: 'tasks', name: '전체 할 일', fn: secTasks }] }] },
     { id: 'comm', name: '커뮤니케이션', mids: [
       { name: '메일', leaves: [
         { id: 'mail', name: '중요 메일', fn: vSoon('mail', '중요 메일', '중요한 메일만 골라 요약해 둘 자리입니다.', 'Gmail 연결') },
@@ -709,11 +947,12 @@ const WatsonLock = (() => {
         { id: 'deleted', name: '지운 것 기록', fn: secDeleted }] }] }
   ];
   const LEAVES = TREE.flatMap((g) => g.mids.flatMap((m) => m.leaves.map((l) => ({ ...l, group: g, mid: m }))));
+  const TAB_OF = new Map(); for (const l of LEAVES) for (const t of l.tabs || []) TAB_OF.set(t.id, l); // 탭 주소 → 소분류
 
   // ---------- 그리기 ----------
   function render() {
     const d = state.data;
-    document.title = '왓슨 — 주인님 화면';
+    document.title = 'Home';
 
     const banners = $('#banners'); banners.replaceChildren();
     if (d.meta && d.meta.example) banners.append(h('div', { class: 'banner' }, '시험판 v0 · 모든 내용은 예시입니다.'));
@@ -725,7 +964,7 @@ const WatsonLock = (() => {
     if (!visible.some((l) => l.id === state.page)) state.page = visible[0].id;
     const cur = visible.find((l) => l.id === state.page);
     const href = (l) => '#' + l.id;
-    const link = (l) => h('a', { href: href(l), 'data-jump': l.id, 'aria-current': l.id === state.page ? 'page' : null }, l.name);
+    const link = (l) => h('a', { href: href(l), 'data-jump': l.id, 'data-also': (l.tabs || []).map((t) => t.name).join(' '), 'aria-current': l.id === state.page ? 'page' : null }, l.name);
     for (const g of TREE) {
       const mids = g.mids.map((m) => ({ m, leaves: m.leaves })).filter((x) => x.leaves.length);
       if (!mids.length) continue;
@@ -740,8 +979,13 @@ const WatsonLock = (() => {
     mob.append(h('div', { class: 'mob-row small' }, visible.filter((l) => l.group.id === cur.group.id).map((l) => h('a', { href: href(l), 'aria-current': l.id === state.page ? 'page' : null }, l.name))));
     // 고른 메뉴가 보이도록 왼쪽 메뉴·휴대폰 탭 줄을 굴림
     requestAnimationFrame(() => { for (const a of document.querySelectorAll('#sectionNav a[aria-current="page"], #mobileNav a[aria-current="page"]')) if (a.offsetParent) a.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    // 소분류 안 세부 탭 (BOS 위쪽 알약 탭과 같은 모양)
+    const tab = cur.tabs ? (cur.tabs.find((t) => t.id === state.tab) || cur.tabs[0]) : null;
+    if (cur.tabs && cur.tabs.length > 1) app.append(h('nav', { class: 'subtabs', 'aria-label': `${cur.name} 세부 화면` },
+      cur.tabs.map((t) => h('a', { href: '#' + t.id, 'aria-current': t === tab ? 'page' : null }, t.name))));
+    const fn = tab ? tab.fn : cur.fn;
     let el = null;
-    try { el = cur.fn(d); } catch (e) { el = card(cur.id, cur.name, null, empty('이 화면을 그리지 못했습니다.')); console.error(cur.id, e); }
+    try { el = fn(d); } catch (e) { el = card(cur.id, cur.name, null, empty('이 화면을 그리지 못했습니다.')); console.error(cur.id, e); }
     app.append(el || card(cur.id, cur.name, null, empty('이 화면에 보여 줄 것이 없습니다.')));
     $('#crumb').textContent = `${cur.group.name} › ${cur.mid.name}`;
     $('#pageTitle').textContent = cur.name;
@@ -756,14 +1000,15 @@ const WatsonLock = (() => {
   // 주소 끝: (없음)=오늘 / #<칸> = 그 칸. 예전 회사용 주소(#company, #company/<칸>)는 같은 칸으로 엽니다.
   function readView() {
     const hsh = decodeURIComponent(location.hash.replace(/^#/, '')).replace(/^company\/?/, '');
-    if (hsh === '' || hsh === 'owner') return { page: 'today' };
-    if (LEAVES.some((x) => x.id === hsh)) return { page: hsh };
+    if (hsh === '' || hsh === 'owner') return { page: 'today', tab: null };
+    if (LEAVES.some((x) => x.id === hsh)) return { page: hsh, tab: null };
+    if (TAB_OF.has(hsh)) return { page: TAB_OF.get(hsh).id, tab: hsh };
     return null;
   }
   function applyHash() {
     const r = readView();
     if (r === null) return;
-    state.page = r.page;
+    state.page = r.page; state.tab = r.tab;
     const leaf = LEAVES.find((x) => x.id === r.page); if (leaf) state.closed.delete(leaf.group.id); // 고른 메뉴의 대분류는 펼침
     render();
     window.scrollTo(0, 0);
@@ -778,7 +1023,7 @@ const WatsonLock = (() => {
       for (const w of g.querySelectorAll('.nav-mid-wrap')) {
         const mname = w.querySelector('.nav-mid').textContent.toLowerCase();
         let k = 0;
-        for (const a of w.querySelectorAll('a')) { const ok = !q || a.textContent.toLowerCase().includes(q) || mname.includes(q) || gname.includes(q); a.hidden = !ok; if (ok) k++; }
+        for (const a of w.querySelectorAll('a')) { const ok = !q || `${a.textContent} ${a.dataset.also || ''}`.toLowerCase().includes(q) || mname.includes(q) || gname.includes(q); a.hidden = !ok; if (ok) k++; }
         w.hidden = k === 0; n += k;
       }
       g.hidden = n === 0; if (n) any = true;
@@ -856,7 +1101,7 @@ const WatsonLock = (() => {
     try { return JSON.parse(document.getElementById('watson-fallback').textContent); } catch { return null; }
   }
   async function start() {
-    { const r0 = readView(); if (r0) state.page = r0.page; }
+    { const r0 = readView(); if (r0) { state.page = r0.page; state.tab = r0.tab; } }
     let d = null;
     try {
       if (window.WatsonSupabase && window.WATSON_CONFIG && window.WATSON_CONFIG.publishableKey) {
