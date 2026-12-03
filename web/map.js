@@ -726,7 +726,7 @@ box-shadow:0 2px 3px rgba(0,0,0,.35),0 16px 34px rgba(0,0,0,.55)}
 #ops.listening .c-arc{stroke:var(--ox2);stroke-opacity:1}
 #ops.listening .ops-core .r3{animation-duration:3s}
 .core-in{position:relative;text-align:center;pointer-events:none}
-.core-word{font-family:inherit;font-size:60px;font-weight:600;line-height:1;letter-spacing:.12em;padding-left:.12em;color:var(--parch);text-shadow:0 0 26px rgba(224,190,87,.45),0 0 2px rgba(0,0,0,.9)}
+.core-word{font-family:inherit;font-size:27px;font-weight:600;line-height:1;letter-spacing:.12em;padding-left:.12em;color:var(--parch);text-shadow:0 0 26px rgba(224,190,87,.45),0 0 2px rgba(0,0,0,.9)}
 .core-state{margin-top:12px;font-size:11.5px;font-weight:600;color:var(--brass);letter-spacing:.08em;opacity:.85}
 #ops.listening .core-state{color:var(--ox2)}
 .ops-ph{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 14px}
