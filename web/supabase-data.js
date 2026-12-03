@@ -2,6 +2,7 @@
 // - data.json 대신 Supabase 공개 보기(web_public)를 공개 키(publishable/anon)로 읽어 data.json 과 같은 모양으로 돌려줍니다.
 // - 주인 화면(loadOwner): 비밀번호만 입력 → Supabase 로그인 → web_owner 보기(로그인한 주인만)를 읽습니다.
 //   슬랙·노션(web_owner.slack / web_owner.notion)도 여기서 읽어 data.slack / data.notion 에 넣습니다 (그리기는 feeds.js).
+//   회사 숫자(web_owner.work_metrics, BOS·CMS)는 data.metrics 에 넣습니다 (가공은 metrics.js).
 // - 공개 보기에는 public 항목만 있습니다. 잠금·비공개·회의·돈·지운 것 메모는 여기로 오지 않습니다.
 // - 설정은 web/config.js 의 window.WATSON_CONFIG = { supabaseUrl, publishableKey } (공개돼도 되는 값만)
 // - 웹 푸시 켜기(enablePush)와 버튼 응답(ack)도 여기 있습니다. 주인 열쇠는 저장하지 않고 한 번만 씁니다.
@@ -18,6 +19,7 @@
     d.setUTCDate(d.getUTCDate() + plus);
     return d.toISOString();
   };
+  const addDaysKey = (key, n) => { const d = new Date(`${key}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const AREA = { work: '업무', life: '생활', school: '공부' };
   const scopeOf = (area) => (area === 'work' ? 'company' : 'personal');
 
@@ -205,12 +207,17 @@
     const d = toPageData({ tasks, events, memos, people, study, ideas, items, links }, status, now);
     d.meta.source = 'Supabase 주인 화면(web_owner)';
     // 슬랙·노션 (2026-12-03): 못 읽어도 다른 화면은 그대로 → null 로 두면 화면이 '읽지 못함'을 보여 줌
-    const [slack, notion] = await Promise.all([
-      ownerView(cfg, fetchImpl, token, 'slack', 'select=id,area,kind,channel_id,channel_name,sender_name,preview,posted_at,permalink,thread_ts,updated_at&order=posted_at.desc&limit=200').catch((e) => { if (e.status === 401) throw e; return null; }),
-      ownerView(cfg, fetchImpl, token, 'notion', 'select=id,area,page_id,title,status,due_date,url,parent_name,role,last_edited_at,updated_at&order=last_edited_at.desc&limit=100').catch((e) => { if (e.status === 401) throw e; return null; }),
+    const soft = (e) => { if (e.status === 401) throw e; return null; };
+    const [slack, notion, metricRows] = await Promise.all([
+      ownerView(cfg, fetchImpl, token, 'slack', 'select=id,area,kind,channel_id,channel_name,sender_name,preview,posted_at,permalink,thread_ts,updated_at&order=posted_at.desc&limit=200').catch(soft),
+      ownerView(cfg, fetchImpl, token, 'notion', 'select=id,area,page_id,title,status,due_date,url,parent_name,role,last_edited_at,updated_at&order=last_edited_at.desc&limit=100').catch(soft),
+      // 회사 숫자 BOS·CMS (2026-12-03): 크롬 확장 '왓슨 수집기'가 보낸 것. 최근 21일 중 종류별 최신 + 생산 실적 최근 7일
+      //   (가공은 metrics.js 의 WatsonMetrics.fromRows) · 못 읽으면 null → 화면이 '읽지 못함' + 예시 숫자
+      ownerView(cfg, fetchImpl, token, 'work_metrics', `select=kind,metric_date,data,as_of,updated_at&metric_date=gte.${addDaysKey(today, -21)}&order=metric_date.desc,as_of.desc&limit=300`).catch(soft),
     ]);
     d.slack = slack;
     d.notion = notion;
+    d.metrics = metricRows === null ? null : globalThis.WatsonMetrics ? globalThis.WatsonMetrics.fromRows(metricRows, now) : null;
     return d;
   }
 

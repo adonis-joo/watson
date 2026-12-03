@@ -60,13 +60,13 @@
   // ---------- 서류(판) 목록 ----------
   // deco: 핀(pin) · 클립(clip) · 테이프(tape) 모양
   const DEFS = [
-    { id: 'production', en: 'THE WORKS', ko: '생산 현황', view: 'production', w: 410, build: pProduction, example: true, deco: '' },
+    { id: 'production', en: 'THE WORKS', ko: '생산 현황', view: 'production', w: 410, build: pProduction, example: (d) => !realProd(d), deco: '' },
     { id: 'schedule', en: 'TIMEPIECE', ko: '일정', view: 'schedule', w: 450, build: pSchedule, deco: 'pin' },
     { id: 'ideas', en: 'MIND PALACE', ko: '생각 지도', view: 'ideas', w: 430, build: pIdeas, deco: 'clip' },
     { id: 'tasks', en: 'OPEN CASES', ko: '할 일', view: 'tasks', w: 450, build: pTasks, deco: '' },
     { id: 'brief', en: 'DAILY BRIEF', ko: '오늘 브리핑', view: 'today', w: 450, build: pBrief, deco: 'tape' },
     { id: 'channel', en: 'THE GAZETTE', ko: '숏폼 채널', view: 'sf-stats', w: 410, build: pChannel, example: true, deco: 'pin' },
-    { id: 'equipment', en: 'MACHINERY', ko: '설비', view: 'equipment', w: 400, build: pEquipment, example: true, deco: 'clip' },
+    { id: 'equipment', en: 'MACHINERY', ko: '설비', view: 'equipment', w: 400, build: pEquipment, example: (d) => !realIssues(d), deco: 'clip' },
     { id: 'study', en: 'STUDIES', ko: '학습', view: 'study', w: 400, build: pStudy, deco: '' },
   ];
 
@@ -207,7 +207,49 @@
     ];
   }
 
+  // ---------- 회사 숫자 (BOS·CMS, metrics.js): 실제 숫자가 있으면 실제, 없으면 예시 ----------
+  const WM = () => window.WatsonMetrics;
+  const metricsOf = (d) => (WM() && d && d.metrics && d.metrics.latest ? d.metrics : null);
+  const realProd = (d) => { const m = metricsOf(d); const P = m && WM().production(m); return P && P.hasPlanActual ? { m, P } : null; };
+  const realIssues = (d) => { const m = metricsOf(d); const I = m && WM().issues(m); return I ? { m, I } : null; };
+  function liveNote(m) {
+    const f = WM().freshness(m, new Date());
+    if (!f) return null;
+    return h('p', { class: 'ops-note' }, `최근 업데이트 ${f.at} (수집기)`,
+      f.login.map((x) => [' · ', h('b', null, `${x} 다시 로그인 필요`)]),
+      f.stale ? [' · ', h('b', null, '수집기 멈춤(PC 꺼짐?)')] : null);
+  }
+  function pProductionReal({ m, P }) {
+    const t = P.total, days = P.days;
+    const rate = t.rate;
+    return [
+      h('div', { class: 'ops-row' },
+        h('div', { class: 'ops-grow' }, h('div', { class: 'ops-big num' }, fmt(t.actual), h('small', null, '개')), h('div', { class: 'ops-cap2' }, t.plan != null ? `오늘 실적 · 계획 ${fmt(t.plan)}개` : '오늘 실적 · 계획을 아직 읽지 못함')),
+        rate != null ? gauge(rate, 78, `${Math.round(rate)}%`, '달성', { label: `계획 달성률 ${Math.round(rate)}%`, target: 100 }) : null),
+      days.length ? columns(days.map((x) => x.value), days.map((x) => x.label), null, '개') : null,
+      h('ul', { class: 'ops-plants' }, P.factories.map((f) => {
+        const r = f.rate;
+        return h('li', { 'data-tip': f.plan != null ? `${f.name} ${fmt(f.actual)} / 계획 ${fmt(f.plan)}개` : `${f.name} ${fmt(f.actual)}개 (계획 없음)` },
+          h('span', { class: 'hb-n' }, f.name),
+          h('span', { class: 'hb-b' }, h('i', { class: r != null && r >= 100 ? 'ok' : '', style: `width:${clamp((r == null ? 0 : r) / 1.15, 2, 100)}%` }), h('em', { style: `left:${100 / 1.15}%` })),
+          h('span', { class: 'hb-v num' + (r != null && r >= 100 ? ' ok' : '') }, r == null ? '-' : `${Math.round(r)}%`));
+      })),
+      liveNote(m),
+    ];
+  }
+  function pEquipmentReal({ m, I }) {
+    return [
+      h('div', { class: 'ops-row' },
+        h('div', { class: 'ops-grow' }, h('div', { class: 'ops-big num' }, fmt(I.total), h('small', null, '건')), h('div', { class: 'ops-cap2' }, `오늘 생산 이슈 · 미해결 ${fmt(I.open)} · 긴급 ${fmt(I.urgent)}`))),
+      h('div', { class: 'ops-sub' }, h('span', { class: 'ops-en' }, 'ISSUES'), h('b', null, '유형별 이슈')),
+      I.byType.length ? hbars(I.byType.slice(0, 5), '건') : note('오늘 올라온 이슈가 없습니다.'),
+      liveNote(m),
+    ];
+  }
+
   function pProduction(d) {
+    const real = realProd(d);
+    if (real) return pProductionReal(real);
     const D = api.demo, vals = D.prod, today = vals[vals.length - 1];
     const base = toDate((d.today && d.today.date) || todayIso());
     const labels = vals.map((_, i) => { const x = new Date(base.getTime() - (vals.length - 1 - i) * 86400000); return `${x.getMonth() + 1}/${x.getDate()}`; });
@@ -228,7 +270,9 @@
     ];
   }
 
-  function pEquipment() {
+  function pEquipment(d) {
+    const real = realIssues(d);
+    if (real) return pEquipmentReal(real);
     const D = api.demo, stops = D.stops.slice(0, 4), total = D.stops.reduce((a, b) => a + b.value, 0);
     return [
       h('div', { class: 'ops-row' },
@@ -309,7 +353,7 @@
     const head = h('header', { class: 'ops-ph' },
       h('span', { class: 'ops-en' }, def.en),
       h('h2', { id: `opsh-${def.id}` }, def.ko),
-      def.example ? exTag() : null,
+      def.example ? exTag() : null, // 실제 숫자가 들어오면 fill() 이 숨김
       h('button', { class: 'ops-x', type: 'button', title: '제자리로 (Esc)', 'aria-label': `${def.ko} 제자리로`, onclick: (e) => { e.stopPropagation(); unfocus(); } }, '×'));
     const body = h('div', { class: 'ops-pb' });
     const foot = h('footer', { class: 'ops-pf' }, h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); openDoc(def.view); } }, '자세히 보기 ›'));
@@ -328,6 +372,8 @@
     let kids;
     try { kids = p.def.build(d); } catch (e) { console.error('ops', p.id, e); kids = [note('이 서류를 그리지 못했습니다.')]; }
     p.body.replaceChildren(...[].concat(kids).filter(Boolean));
+    const tag = p.el.querySelector('.ops-ph .ops-tag.ex');
+    if (tag) tag.style.display = (typeof p.def.example === 'function' ? p.def.example(d) : p.def.example) ? '' : 'none';
   }
 
   // ---------- 배치: 가운데 원 (서류는 숨김, 부를 때만 가운데에 뜸) ----------
