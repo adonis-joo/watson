@@ -221,7 +221,7 @@
     box.autocomplete = 'on';
     box.style.cssText = 'width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px';
     const title = doc.createElement('div');
-    title.textContent = 'Home'; // 이름을 드러내지 않음 (2026-12-03)
+    title.textContent = '221B'; // 이름을 드러내지 않음 (2026-12-03, Home → 221B)
     title.style.cssText = 'font-size:24px;font-weight:700;text-align:center;margin-bottom:4px';
     const user = doc.createElement('input');
     user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.value = ownerEmail(globalThis.WATSON_CONFIG || {});

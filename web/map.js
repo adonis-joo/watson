@@ -1,15 +1,18 @@
-// 왓슨 작전실(데이터 맵) — 주인 화면의 기본 모양 (2026-12-03)
-// - 메뉴 없이 판(패널)들이 떠 있는 지도입니다. 음성·글자 명령과 손가락 동작으로 다룹니다.
+// 왓슨 작전실 — 주인 화면의 기본 모양 (2026-12-03 개편: 221B 방)
+// - 가운데 큰 'watson' 원만 또렷하고, 나머지는 흐린 배경입니다(심도 효과).
+//   왼쪽: 책상 위에 흩어진 서류(생산 현황·일정·할 일 …, 진짜 데이터). 마우스를 올리거나 누르면 또렷하게 앞으로 나옵니다.
+//   오른쪽: 일하는 AI 직원들(화면·서버·저장소·연결·잠금·알림·두뇌·검사) 그림. SVG·CSS로만 그림.
+//   전체: 담배 연기·안개가 천천히 흐르는 층(캔버스, 낮은 해상도·초당 장면 수 제한, 움직임 줄이기 설정이면 멈춤).
+// - '눌러서 들어가기' 첫 화면은 없앴습니다. 잠금(비밀번호)을 지나면 바로 이 화면입니다.
+// - 아래 명령 칸(글 입력·?·말하기 버튼)은 없앴습니다. 가운데 왓슨을 누르면 듣기 시작합니다. 도움말은 "도움말"이라고 말하면 뜹니다.
 // - 데이터는 index.html 이 넘겨 주는 창구(api)에서만 읽습니다. 이 파일은 바깥으로 아무것도 보내지 않습니다.
 //   (음성 인식은 브라우저 기능입니다. 크롬은 소리를 구글 서버에서 글자로 바꿉니다.)
-// - 외부 라이브러리 없음. CSP: 이 파일은 script-src 'self' 로 읽히고, 스타일은 <style> 로 넣습니다(style-src 'unsafe-inline').
-// - 색: 셜록 홈즈의 빅토리아 시대 런던 — 안개 낀 밤 먹색, 가스등 황동, 양피지, 베이커가 221B 문의 버건디, 녹청.
-// - 첫 화면(2026-12-03): 위 가운데 시계 + 'watson' 큰 원 + 별·성운 배경만 보입니다. 판·버튼은 완전히 숨김.
-//   원 누르기 · 빈 곳 밀기/두 번 누르기 · 휠/꼬집기 · 스페이스(듣기) · Esc 로 작전실이 열립니다. "첫 화면" 버튼·말로 돌아갑니다.
+// - 외부 라이브러리·그림 파일 없음. CSP: 이 파일은 script-src 'self' 로 읽히고, 스타일은 <style> 로 넣습니다(style-src 'unsafe-inline').
 (function () {
   'use strict';
   if (typeof document === 'undefined') return;
 
+  // ---------- 작은 도구 ----------
   // ---------- 작은 도구 ----------
   const SVGNS = 'http://www.w3.org/2000/svg';
   function h(tag, attrs, ...kids) {
@@ -51,31 +54,27 @@
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 됨 */ } } };
 
   // ---------- 상태 ----------
-  let api = null, built = false, visible = false, seenData = null, firstFit = false;
-  let root, fog, ctx, stage, world, linksSvg, coreEl, topHud, botHud, dock, capHeard, capSaid, micBtn, cmdInput, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, clockEl;
-  let intro = true, inputHold = 0; // intro: 첫 화면(시계·원·배경만). inputHold: 첫 화면에서 열린 직후 휠·꼬집기 무시
-  const cam = { x: 0, y: 0, s: 1 };
-  let camAnim = null, raf = 0, lastT = 0, dpr = 1, vw = 0, vh = 0, layoutMode = 'wide';
+  let api = null, built = false, visible = false;
+  let root, smoke, sctx, desk, staff, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
+  let vw = 0, vh = 0, tall = false;
   const panels = new Map();
-  const core = { id: 'core', x: 0, y: 0, rx: 0, ry: 0, w: 300, h: 300, gone: false };
-  let links = [];
-  let zTop = 10, hotId = null;
+  let zTop = 10, focusId = null, docView = null;
 
-  // ---------- 판 목록 ----------
+  // ---------- 서류(판) 목록 ----------
+  // deco: 핀(pin) · 클립(clip) · 테이프(tape) 모양
   const DEFS = [
-    { id: 'schedule', en: 'TIMEPIECE', ko: '일정', view: 'schedule', w: 450, build: pSchedule },
-    { id: 'ideas', en: 'MIND PALACE', ko: '생각 지도', view: 'ideas', w: 430, build: pIdeas },
-    { id: 'tasks', en: 'OPEN CASES', ko: '할 일', view: 'tasks', w: 450, build: pTasks },
-    { id: 'production', en: 'THE WORKS', ko: '생산 현황', view: 'production', w: 410, build: pProduction, example: true },
-    { id: 'channel', en: 'THE GAZETTE', ko: '숏폼 채널', view: 'sf-stats', w: 410, build: pChannel, example: true },
-    { id: 'equipment', en: 'MACHINERY', ko: '설비', view: 'equipment', w: 400, build: pEquipment, example: true },
-    { id: 'brief', en: 'DAILY BRIEF', ko: '오늘 브리핑', view: 'today', w: 450, build: pBrief },
-    { id: 'study', en: 'STUDIES', ko: '학습', view: 'study', w: 400, build: pStudy },
+    { id: 'production', en: 'THE WORKS', ko: '생산 현황', view: 'production', w: 410, build: pProduction, example: true, deco: '' },
+    { id: 'schedule', en: 'TIMEPIECE', ko: '일정', view: 'schedule', w: 450, build: pSchedule, deco: 'pin' },
+    { id: 'ideas', en: 'MIND PALACE', ko: '생각 지도', view: 'ideas', w: 430, build: pIdeas, deco: 'clip' },
+    { id: 'tasks', en: 'OPEN CASES', ko: '할 일', view: 'tasks', w: 450, build: pTasks, deco: '' },
+    { id: 'brief', en: 'DAILY BRIEF', ko: '오늘 브리핑', view: 'today', w: 450, build: pBrief, deco: 'tape' },
+    { id: 'channel', en: 'THE GAZETTE', ko: '숏폼 채널', view: 'sf-stats', w: 410, build: pChannel, example: true, deco: 'pin' },
+    { id: 'equipment', en: 'MACHINERY', ko: '설비', view: 'equipment', w: 400, build: pEquipment, example: true, deco: 'clip' },
+    { id: 'study', en: 'STUDIES', ko: '학습', view: 'study', w: 400, build: pStudy, deco: '' },
   ];
-  // 넓은 화면: 왓슨을 가운데 둔 벌집 모양. 좁은 세로 화면: 한 줄로 내려가며 지그재그.
-  const JIT = { schedule: [30, 34], ideas: [0, -46], tasks: [-26, 28], production: [-44, 0], channel: [44, 12], equipment: [34, -18], brief: [0, 6], study: [-34, -26] };
-  const TALL = ['brief', 'schedule', 'tasks', 'production', 'equipment', 'channel', 'study', 'ideas'];
-  const CROSS = [['schedule', 'tasks'], ['production', 'equipment'], ['ideas', 'study'], ['brief', 'schedule'], ['brief', 'tasks'], ['channel', 'ideas'], ['equipment', 'brief']];
+  // 서류 놓는 자리: [가로 비율, 세로 비율, 기울기(도)]. 넓은 화면은 왼쪽 책상, 세로 화면은 화면 전체에 흩음.
+  const SLOT_WIDE = { production: [0.27, 0.15, -8], schedule: [0.74, 0.19, 7], ideas: [0.22, 0.40, 4], tasks: [0.72, 0.46, -11], brief: [0.30, 0.66, 10], channel: [0.80, 0.72, -5], equipment: [0.18, 0.91, -3], study: [0.70, 0.95, 12] };
+  const SLOT_TALL = { channel: [0.50, 0.05, 3], schedule: [0.16, 0.20, -8], tasks: [0.84, 0.17, 9], production: [0.10, 0.50, 6], ideas: [0.90, 0.47, -7], brief: [0.22, 0.80, -10], study: [0.80, 0.86, 5], equipment: [0.50, 0.97, -4] };
 
   // ---------- 글자 (잠긴 문구는 풀렸을 때만) ----------
   function tx(v, lockedLabel) {
@@ -309,336 +308,298 @@
     return out;
   }
 
-  // ---------- 판 만들기 ----------
+  // ---------- 서류(판) 만들기 ----------
+  const interactive = (el) => el.closest('button, a, input, select, textarea, summary, label, .ops-lock, .lock-chip, details');
   function makePanel(def) {
-    const el = h('section', { class: 'ops-panel' + (def.doc ? ' doc' : ''), 'data-id': def.id, tabindex: 0, 'aria-labelledby': `opsh-${def.id}`, style: `width:${def.w}px` });
+    const el = h('section', { class: 'ops-panel paper' + (def.deco ? ' ' + def.deco : ''), 'data-id': def.id, tabindex: 0, 'aria-labelledby': `opsh-${def.id}`, style: `width:${def.w}px` });
     const head = h('header', { class: 'ops-ph' },
       h('span', { class: 'ops-en' }, def.en),
       h('h2', { id: `opsh-${def.id}` }, def.ko),
       def.example ? exTag() : null,
-      h('button', { class: 'ops-x', type: 'button', title: def.doc ? '닫기' : '치우기 (아래 칸에서 다시 불러올 수 있습니다)', 'aria-label': `${def.ko} ${def.doc ? '닫기' : '치우기'}`, onclick: (e) => { e.stopPropagation(); toss(p, 0, -1.4); } }, '×'));
-    const body = h('div', { class: 'ops-pb' + (def.doc ? ' ops-scroll' : '') });
-    const foot = def.doc
-      ? h('footer', { class: 'ops-pf' }, h('span', { class: 'ops-path' }, def.path || ''), h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); api.classic(def.viewId); } }, '목록 화면에서 열기 ›'))
-      : def.view ? h('footer', { class: 'ops-pf' }, h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); openDoc(def.view); } }, '자세히 보기 ›')) : null;
+      h('button', { class: 'ops-x', type: 'button', title: '제자리로 (Esc)', 'aria-label': `${def.ko} 제자리로`, onclick: (e) => { e.stopPropagation(); unfocus(); } }, '×'));
+    const body = h('div', { class: 'ops-pb' });
+    const foot = h('footer', { class: 'ops-pf' }, h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); openDoc(def.view); } }, '자세히 보기 ›'));
     el.append(head, body, foot);
-    const p = { id: def.id, def, el, body, x: 0, y: 0, hx: 0, hy: 0, rx: 0, ry: 0, w: def.w, h: 300, phase: hash01(def.id) * 6.28, gone: false, userMoved: false, doc: !!def.doc, vel: null };
-    el.addEventListener('keydown', (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); summon(p); } });
-    world.append(el);
+    const p = { id: def.id, def, el, body };
+    el.style.zIndex = String(2 + panels.size);
+    el.addEventListener('click', (e) => { if (interactive(e.target)) return; if (focusId !== p.id) focusPanel(p); });
+    el.addEventListener('keydown', (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusPanel(p); } });
+    desk.append(el);
     panels.set(def.id, p);
     return p;
   }
   function fill(p) {
     const d = api && api.data();
-    if (p.doc) return;
     if (!d) { p.body.replaceChildren(note('불러오는 중…')); return; }
     let kids;
-    try { kids = p.def.build(d); } catch (e) { console.error('ops', p.id, e); kids = [note('이 판을 그리지 못했습니다.')]; }
+    try { kids = p.def.build(d); } catch (e) { console.error('ops', p.id, e); kids = [note('이 서류를 그리지 못했습니다.')]; }
     p.body.replaceChildren(...[].concat(kids).filter(Boolean));
   }
-  function measure(p) { p.w = p.el.offsetWidth || p.def.w; p.h = p.el.offsetHeight || 300; }
 
-  // ---------- 배치 ----------
-  function layout(force) {
-    const tall = vw < 560 || (vw < 820 && vh > vw * 1.1);
-    const modeChanged = layoutMode !== (tall ? 'tall' : 'wide');
-    layoutMode = tall ? 'tall' : 'wide';
+  // ---------- 배치: 가운데 원 · 왼쪽 서류 · 오른쪽 직원 ----------
+  let coreBox = { cx: 0, cy: 0, D: 0 };
+  function layout() {
+    vw = window.innerWidth; vh = window.innerHeight;
+    tall = vw < 560 || (vw < 900 && vh > vw * 1.1);
     root.classList.toggle('tall', tall);
-    for (const p of panels.values()) if (!p.doc) { p.el.style.width = `${tall ? 350 : p.def.w}px`; measure(p); }
-    const home = {};
-    if (!tall) {
-      // 벌집 모양: 위·아래 가운데(생각 지도·브리핑), 대각선 네 칸, 맨 왼쪽·오른쪽(생산·채널). 가로로 긴 화면에 맞춤.
-      const H = (id) => panels.get(id).h, W = (id) => panels.get(id).w, g = 40;
-      const sideW = Math.max(W('schedule'), W('tasks'), W('equipment'), W('study'));
-      const sideX = Math.max(W('ideas'), W('brief'), core.w) / 2 + g + sideW / 2;
-      const farX = sideX + sideW / 2 + g + Math.max(W('production'), W('channel')) / 2;
-      home.ideas = [0, -(core.h / 2 + g + H('ideas') / 2)];
-      home.brief = [0, core.h / 2 + g + H('brief') / 2];
-      home.schedule = [-sideX, -(H('schedule') / 2 + g / 2)];
-      home.tasks = [sideX, -(H('tasks') / 2 + g / 2)];
-      home.equipment = [-sideX, H('equipment') / 2 + g / 2];
-      home.study = [sideX, H('study') / 2 + g / 2];
-      home.production = [-farX, 0];
-      home.channel = [farX, 0];
-      for (const [id, [jx, jy]] of Object.entries(JIT)) { home[id][0] += jx * 0.4; home[id][1] += jy * 0.35; }
-    } else {
-      let y = core.h / 2 + 56;
-      TALL.forEach((id, i) => { const p = panels.get(id); home[id] = [i % 2 ? 18 : -18, y + p.h / 2]; y += p.h + 58; });
+    const cb = Math.max(60, clockEl.getBoundingClientRect().bottom || 120);
+    const gap = tall ? 18 : 6;
+    let D = tall ? Math.min(vw * 0.85, vh * 0.55) : Math.min(vh * 0.75, vw * 0.5);
+    let cy = tall ? Math.max(cb + gap + D / 2, vh * 0.42) : Math.max(cb + gap + D / 2, vh * 0.5);
+    if (cy + D / 2 > vh - 8) { D = Math.max(150, vh - 8 - cb - gap); cy = cb + gap + D / 2; }
+    const cx = vw / 2;
+    coreBox = { cx, cy, D };
+    // 원 그림은 300px 상자(바깥 고리 지름 286px)를 키워서 씀 → 글자·고리 비율 그대로
+    coreEl.style.transform = `translate(${(cx - 150).toFixed(1)}px, ${(cy - 150).toFixed(1)}px) scale(${(D / 286).toFixed(4)})`;
+    // 서류
+    const slots = tall ? SLOT_TALL : SLOT_WIDE;
+    let x0 = 0, x1 = vw, y0 = 0, y1 = vh, s;
+    if (tall) s = clamp((vw / 390) * 0.46, 0.36, 0.62);
+    else { x1 = Math.max(vw * 0.26, cx - D * 0.36); y0 = vh * 0.04; s = clamp(Math.min((vh / 1080) * 0.66, (x1 * 0.62) / 450), 0.34, 0.85); }
+    for (const p of panels.values()) {
+      const [fx, fy, r] = slots[p.id] || [0.5, 0.5, 0];
+      p.el.style.width = `${tall ? 350 : p.def.w}px`;
+      p.el.style.setProperty('--x', `${(x0 + fx * (x1 - x0)).toFixed(1)}px`);
+      p.el.style.setProperty('--y', `${(y0 + fy * (y1 - y0)).toFixed(1)}px`);
+      p.el.style.setProperty('--r', `${r}deg`);
+      p.el.style.setProperty('--s', s.toFixed(3));
+      // 마우스를 올렸을 때(1.3배) 화면 밖으로 나가지 않게 자리를 당김
+      const hs = s * 1.3, hw = (p.el.offsetWidth || p.def.w) * hs / 2, hh = (p.el.offsetHeight || 300) * hs / 2;
+      const px = x0 + fx * (x1 - x0), py = y0 + fy * (y1 - y0), topY = (topHud.offsetHeight || 60) * 0.5;
+      p.el.style.setProperty('--hx', `${clamp(px, hw + 8, Math.max(hw + 8, vw - hw - 8)).toFixed(1)}px`);
+      p.el.style.setProperty('--hy', `${clamp(py, topY + hh + 8, Math.max(topY + hh + 8, vh - hh - 8)).toFixed(1)}px`);
     }
-    for (const [id, [x, y]] of Object.entries(home)) {
-      const p = panels.get(id); p.hx = x; p.hy = y;
-      if (force || modeChanged || !p.userMoved) { p.x = x; p.y = y; p.userMoved = false; }
-    }
-    return modeChanged;
-  }
-  function areaBox() {
-    const top = topHud ? Math.max(0, topHud.offsetHeight - (intro ? 0 : 18)) : 60;
-    const bot = intro ? 24 : botHud ? Math.max(0, botHud.offsetHeight - 22) : 110;
-    return { top, bot, cx: vw / 2, cy: top + (vh - top - bot) / 2, w: vw, h: Math.max(120, vh - top - bot) };
-  }
-  // ---------- 첫 화면 (시계 + watson 원 + 배경만) ----------
-  function introCam(animate = true) {
-    const A = areaBox();
-    const s = clamp(Math.min(A.w * 0.84, A.h * 0.8) / core.w, 0.6, 1.7);
-    flyTo(0, 0, s, animate);
-  }
-  function setIntro(on, animate = true) {
-    intro = !!on;
-    if (!root) return;
-    root.classList.toggle('intro', intro);
-    coreEl.setAttribute('aria-label', intro ? '왓슨. 누르면 작전실이 열립니다' : '왓슨. 누르면 듣기 시작');
-    if (!listening) coreState(idleText());
-    if (intro) { clearHot(); if (document.activeElement && root.contains(document.activeElement) && document.activeElement !== coreEl) document.activeElement.blur(); introCam(animate); }
-    kick();
-  }
-  function leaveIntro() { if (intro) { setIntro(false); inputHold = performance.now() + 750; } }
-  function reveal(animate = true) { leaveIntro(); overview(animate); }
-  function fit(animate = true) { if (intro) introCam(animate); else overview(animate); }
-  const idleText = () => (intro ? '눌러서 열기' : '누르거나 말씀하세요');
-
-  function overview(animate = true) {
-    leaveIntro();
-    clearHot();
-    const A = areaBox();
-    if (layoutMode === 'tall') {
-      const s = clamp((vw - 24) / 410, 0.55, 1);
-      flyTo(0, -core.h / 2 - 16 + A.h / 2 / s, s, animate);
-      return;
-    }
-    let x0 = -core.w / 2, x1 = core.w / 2, y0 = -core.h / 2, y1 = core.h / 2;
-    for (const p of panels.values()) { if (p.gone || p.doc) continue; x0 = Math.min(x0, p.x - p.w / 2); x1 = Math.max(x1, p.x + p.w / 2); y0 = Math.min(y0, p.y - p.h / 2); y1 = Math.max(y1, p.y + p.h / 2); }
-    const pad = 30, s = clamp(Math.min(A.w / (x1 - x0 + pad * 2), A.h / (y1 - y0 + pad * 2)), 0.22, 1.05);
-    flyTo((x0 + x1) / 2, (y0 + y1) / 2, s, animate);
-  }
-  function focusOn(p, animate = true) {
-    measure(p);
-    const A = areaBox();
-    const s = clamp(Math.min((A.w - 28) / (p.w + 30), (A.h - 20) / (p.h + 30)), 0.45, layoutMode === 'tall' ? 1.15 : 1.35);
-    flyTo(p.x, p.y, s, animate);
+    // 직원 그림
+    if (tall) Object.assign(staff.style, { left: '0px', width: `${vw}px`, top: `${(vh * 0.52).toFixed(0)}px`, height: `${(vh * 0.48).toFixed(0)}px` });
+    else { const sl = cx + D * 0.36; Object.assign(staff.style, { left: `${sl.toFixed(0)}px`, width: `${Math.max(160, vw - sl).toFixed(0)}px`, top: `${(vh * 0.06).toFixed(0)}px`, height: `${(vh * 0.94).toFixed(0)}px` }); }
+    if (focusId) placeFocus(panels.get(focusId));
+    resizeSmoke();
   }
 
-  // ---------- 카메라 ----------
-  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  function flyTo(x, y, s, animate = true) {
-    if (!animate || RM.matches) { camAnim = null; cam.x = x; cam.y = y; cam.s = s; kick(); return; }
-    camAnim = { from: { ...cam }, to: { x, y, s }, t0: performance.now(), dur: 700 };
-    kick();
+  // ---------- 서류 앞으로 가져오기 ----------
+  function placeFocus(p) {
+    if (!p) return;
+    const w = p.el.offsetWidth || p.def.w, hh = p.el.offsetHeight || 300;
+    const fs = Math.min(tall ? 1.05 : 1.4, (vw - 24) / w, (vh - 90) / hh);
+    p.el.style.setProperty('--fx', `${(vw / 2).toFixed(1)}px`);
+    p.el.style.setProperty('--fy', `${(vh / 2 + (tall ? 0 : 10)).toFixed(1)}px`);
+    p.el.style.setProperty('--fs', Math.max(0.4, fs).toFixed(3));
   }
-  function zoomAt(sx, sy, ns) {
-    camAnim = null;
-    const A = areaBox(); ns = clamp(ns, 0.2, 2.4);
-    const wx = (sx - A.cx) / cam.s + cam.x, wy = (sy - A.cy) / cam.s + cam.y;
-    cam.s = ns; cam.x = wx - (sx - A.cx) / ns; cam.y = wy - (sy - A.cy) / ns; kick();
+  function focusPanel(p) {
+    if (!p) return;
+    closeDoc(true);
+    if (focusId && focusId !== p.id) { const q = panels.get(focusId); if (q) q.el.classList.remove('focus'); }
+    placeFocus(p);
+    p.el.classList.add('focus');
+    focusId = p.id;
+    setVeil();
   }
-  function applyCam() {
-    const A = areaBox();
-    world.style.transform = `translate(${(A.cx - cam.x * cam.s).toFixed(2)}px, ${(A.cy - cam.y * cam.s).toFixed(2)}px) scale(${cam.s.toFixed(4)})`;
+  function unfocus(keepVeil) {
+    if (focusId) { const q = panels.get(focusId); if (q) q.el.classList.remove('focus'); }
+    focusId = null;
+    if (!keepVeil) setVeil();
+  }
+  function setVeil() {
+    const on = !!focusId || (docEl && !docEl.hidden);
+    veil.classList.toggle('on', on);
+    root.classList.toggle('focused', on);
   }
 
-  // ---------- 판 다루기 ----------
-  function front(p) { p.el.style.zIndex = String(++zTop); }
-  function clearHot() {
-    hotId = null;
-    for (const q of panels.values()) q.el.classList.remove('hot', 'dim');
-    for (const l of links) l.path.classList.remove('hot');
+  // ---------- 문서(자세히 보기 · 도움말) ----------
+  function buildDoc() {
+    docEn = h('span', { class: 'ops-en' }, 'DOSSIER');
+    docTitle = h('h2', { id: 'opsDocTitle' }, '');
+    docBody = h('div', { class: 'ops-pb ops-scroll' });
+    docPath = h('span', { class: 'ops-path' }, '');
+    docMore = h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); if (docView && docView !== 'help') api.classic(docView); } }, '목록 화면에서 열기 ›');
+    docEl = h('section', { class: 'ops-panel doc', hidden: true, tabindex: -1, role: 'dialog', 'aria-labelledby': 'opsDocTitle' },
+      h('header', { class: 'ops-ph' }, docEn, docTitle, h('button', { class: 'ops-x', type: 'button', title: '닫기 (Esc)', 'aria-label': '닫기', onclick: (e) => { e.stopPropagation(); closeDoc(); } }, '×')),
+      docBody, h('footer', { class: 'ops-pf' }, docPath, docMore));
+    return docEl;
   }
-  function summon(p, animate = true) {
-    leaveIntro();
-    if (p.gone) recall(p);
-    clearHot();
-    hotId = p.id; front(p);
-    for (const q of panels.values()) q.el.classList.toggle(q === p ? 'hot' : 'dim', true);
-    for (const l of links) if (l.a === p || l.b === p) l.path.classList.add('hot');
-    focusOn(p, animate);
-  }
-  function toss(p, vx, vy) {
-    if (p.gone) return;
-    p.gone = true; p.vel = { x: vx / cam.s, y: vy / cam.s, t0: performance.now() };
-    p.el.classList.add('tossing');
-    if (hotId === p.id) clearHot();
-    setTimeout(() => {
-      if (!p.gone) return;
-      p.el.hidden = true; p.vel = null;
-      if (p.doc) { p.el.remove(); panels.delete(p.id); links = links.filter((l) => { if (l.a === p || l.b === p) { l.path.remove(); l.dots.forEach((d) => d.remove()); return false; } return true; }); }
-      else dockChip(p);
-      kick();
-    }, 460);
-    kick();
-  }
-  function recall(p) {
-    p.gone = false; p.vel = null; p.el.hidden = false; p.el.classList.remove('tossing');
-    p.x = p.hx; p.y = p.hy; p.userMoved = false;
-    p.el.classList.remove('arrive'); void p.el.offsetWidth; p.el.classList.add('arrive');
-    const chip = dock.querySelector(`[data-for="${p.id}"]`); if (chip) chip.remove();
-    front(p); kick();
-  }
-  function recallAll() { let n = 0; for (const p of panels.values()) if (p.gone && !p.doc) { recall(p); n++; } return n; }
-  function dockChip(p) {
-    if (dock.querySelector(`[data-for="${p.id}"]`)) return;
-    dock.append(h('button', { class: 'ops-chip', type: 'button', 'data-for': p.id, title: `${p.def.ko} 다시 불러오기`, onclick: () => summon(p) }, '↺ ', p.def.ko));
+  function showDoc(en, title, path, content, view) {
+    unfocus(true);
+    docView = view;
+    docEn.textContent = en; docTitle.textContent = title; docPath.textContent = path || '';
+    docMore.hidden = view === 'help';
+    docBody.replaceChildren(content);
+    docEl.hidden = false; docBody.scrollTop = 0;
+    setVeil();
+    try { docEl.focus({ preventScroll: true }); } catch { /* 없음 */ }
   }
   function openDoc(viewId) {
-    const key = 'doc:' + viewId;
     const v = api && api.renderView(viewId);
     if (!v) { reply('그 화면은 아직 띄울 수 없습니다.'); return false; }
-    let p = panels.get(key);
-    if (!p) {
-      p = makePanel({ id: key, en: 'DOSSIER', ko: v.name, w: layoutMode === 'tall' ? 380 : 580, doc: true, viewId, path: v.path });
-      p.x = p.hx = cam.x + (hash01(key) - 0.5) * 80; p.y = p.hy = cam.y + (layoutMode === 'tall' ? 0 : -10);
-      p.userMoved = true;
-      links.push(makeLink(core, p, false));
-    }
-    p.body.replaceChildren(h('div', { class: 'ops-doc' }, v.el || note('이 화면에 보여 줄 것이 없습니다.')));
-    measure(p); summon(p);
+    showDoc('DOSSIER', v.name, v.path, h('div', { class: 'ops-doc' }, v.el || note('이 화면에 보여 줄 것이 없습니다.')), viewId);
     return true;
   }
-  function closeDocs() { let n = 0; for (const p of [...panels.values()]) if (p.doc && !p.gone) { toss(p, 0, 1.2); n++; } clearHot(); return n; }
+  function closeDoc(keepVeil) {
+    if (!docEl || docEl.hidden) return false;
+    docEl.hidden = true; docView = null; docBody.replaceChildren();
+    if (!keepVeil) setVeil();
+    return true;
+  }
+  // 221B: 처음 모습(서류는 제자리, 문서는 닫힘)
+  function reset() { closeDoc(true); unfocus(true); setVeil(); }
 
-  // ---------- 연결선 ----------
-  function makeLink(a, b, cross) {
-    const path = S('path', { class: cross ? 'x' : '' });
-    const dots = [S('circle', { r: cross ? 1.6 : 2.4 })];
-    if (!cross) dots.push(S('circle', { r: 1.6 }));
-    linksSvg.append(path, ...dots);
-    return { a, b, cross, path, dots, sp: 0.00011 + hash01((a.id || '') + b.id) * 0.00008, off: hash01(b.id + (a.id || '')), bend: (hash01(b.id) - 0.5) * 0.36 };
-  }
-  function updateLinks(t) {
-    for (const l of links) {
-      const off = l.a.gone || l.b.gone || (l.b.el && l.b.el.hidden);
-      l.path.style.display = off ? 'none' : ''; for (const d of l.dots) d.style.display = off ? 'none' : '';
-      if (off) continue;
-      const ax = l.a.rx, ay = l.a.ry, bx = l.b.rx, by = l.b.ry, mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
-      const cx = mx - dy * l.bend, cy = my + dx * l.bend;
-      l.path.setAttribute('d', `M${ax.toFixed(1)} ${ay.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`);
-      const hot = l.path.classList.contains('hot');
-      l.dots.forEach((d, i) => {
-        const u = RM.matches ? 0.5 + i * 0.2 : ((t * l.sp * (hot ? 3 : 1)) + l.off + i * 0.5) % 1, v = 1 - u;
-        d.setAttribute('cx', (v * v * ax + 2 * v * u * cx + u * u * bx).toFixed(1));
-        d.setAttribute('cy', (v * v * ay + 2 * v * u * cy + u * u * by).toFixed(1));
-        d.setAttribute('class', hot ? 'hot' : '');
-      });
+  // ---------- 오른쪽 배경: 일하는 AI 직원들 (SVG·CSS로만 그림) ----------
+  function station(x, y, k, role, kind, i) {
+    const dl = (n) => `animation-delay:-${(n * 0.7 + hash01(role + n) * 2.4).toFixed(2)}s`;
+    const g = S('g', { transform: `translate(${x} ${y}) scale(${k})` });
+    g.append(S('ellipse', { cx: -40, cy: -20, rx: 82, ry: 58, fill: 'url(#stLamp)', class: 'st-glow', style: dl(1) }));
+    // 사람 (앞을 보고 앉음)
+    const fig = S('g', { class: 'st-fig' + (i % 3 === 1 ? ' nod' : ''), style: dl(2) },
+      S('path', { d: 'M-24 2 C-26 -30 -16 -44 0 -46 C16 -44 26 -30 24 2 Z', fill: '#1d222b' }),
+      S('rect', { x: -4, y: -53, width: 8, height: 9, fill: '#1d222b' }),
+      S('circle', { cy: -63, r: 11, fill: '#262c37' }));
+    if (i % 4 === 0) fig.append(S('rect', { x: -9, y: -94, width: 18, height: 22, fill: '#0c0e12' }), S('rect', { x: -15, y: -74, width: 30, height: 4, fill: '#0c0e12' }));
+    else if (i % 4 === 2) fig.append(S('path', { d: 'M-11 -69 A11 11 0 0 1 11 -69 Z', fill: '#0c0e12' }), S('rect', { x: -16, y: -70, width: 32, height: 3.5, rx: 1.5, fill: '#0c0e12' }));
+    else if (i % 4 === 3) fig.append(S('path', { d: 'M-12 -67 Q0 -84 12 -67 L15 -65 L-15 -65 Z', fill: '#3a2f1f' }));
+    g.append(fig);
+    // 팔 (치기 · 쓰기)
+    const arm = (side, cls, n) => S('g', { class: cls, style: dl(n) }, S('path', { d: side < 0 ? 'M-18 -32 Q-24 -12 -9 -5' : 'M18 -32 Q24 -12 9 -5', stroke: '#1d222b', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }), S('circle', { cx: side * 9, cy: -5, r: 3.6, fill: '#8c7f68' }));
+    // 책상
+    g.append(S('rect', { x: -64, y: -4, width: 128, height: 7, fill: '#4a3522' }), S('rect', { x: -59, y: 3, width: 118, height: 32, fill: '#2b1f14' }), S('circle', { cx: 0, cy: 18, r: 2.2, fill: '#8a6f2a' }));
+    // 등 (초록 갓)
+    g.append(S('g', { class: 'st-lamp' },
+      S('ellipse', { cx: -46, cy: -5, rx: 9, ry: 2.6, fill: '#6b5530' }), S('line', { x1: -46, y1: -5, x2: -46, y2: -30, stroke: '#6b5530', 'stroke-width': 2 }),
+      S('path', { d: 'M-61 -28 L-31 -28 L-37 -39 L-55 -39 Z', fill: '#2f5d3a' }), S('ellipse', { cx: -46, cy: -27, rx: 11, ry: 2.4, fill: '#F4D27A', class: 'st-bulb', style: dl(4) })));
+    if (kind === 'screen') {
+      g.append(S('rect', { x: 16, y: -40, width: 42, height: 32, rx: 3, fill: '#0c1410', stroke: '#8a6f2a', 'stroke-width': 2 }),
+        S('rect', { x: 20, y: -36, width: 34, height: 24, fill: '#6E8B74', class: 'st-scr', style: dl(5) }),
+        S('rect', { x: 23, y: -32, width: 20, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(6) }), S('rect', { x: 23, y: -27, width: 26, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(7) }), S('rect', { x: 23, y: -22, width: 14, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(8) }),
+        S('rect', { x: 34, y: -8, width: 6, height: 4, fill: '#8a6f2a' }));
+      g.append(arm(-1, 'st-hl', 3), arm(1, 'st-hr', 4));
+    } else if (kind === 'type') {
+      g.append(S('g', { class: 'st-sheet', style: dl(5) }, S('rect', { x: -13, y: -34, width: 26, height: 22, fill: '#e8dcc0' }), S('rect', { x: -9, y: -30, width: 18, height: 1.6, fill: '#6d604c' }), S('rect', { x: -9, y: -26, width: 14, height: 1.6, fill: '#6d604c' })),
+        S('path', { d: 'M-24 -2 L24 -2 L18 -16 L-18 -16 Z', fill: '#26272b', stroke: '#8a6f2a', 'stroke-width': 1 }));
+      g.append(arm(-1, 'st-hl', 3), arm(1, 'st-hr', 4));
+      g.append(S('rect', { x: 30, y: -9, width: 22, height: 5, fill: '#d8ccb0' }), S('rect', { x: 32, y: -13, width: 20, height: 4, fill: '#cbbd9e' }));
+    } else {
+      g.append(S('rect', { x: -18, y: -9, width: 34, height: 6, fill: '#e8dcc0', transform: 'skewX(-20)' }));
+      g.append(arm(-1, '', 3), S('g', { class: 'st-write', style: dl(4) }, S('path', { d: 'M18 -32 Q22 -14 8 -7', stroke: '#1d222b', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }), S('circle', { cx: 8, cy: -7, r: 3.6, fill: '#8c7f68' }), S('line', { x1: 8, y1: -7, x2: 18, y2: -24, stroke: '#e8dcc0', 'stroke-width': 1.4 })));
+      g.append(S('rect', { x: 26, y: -12, width: 26, height: 8, fill: '#5a2a26' }), S('rect', { x: 28, y: -18, width: 22, height: 6, fill: '#3d4a3a' }));
     }
-  }
-
-  // ---------- 배경 (별·성운·떠도는 먼지·격자·궤도 고리) ----------
-  // 모두 캔버스 한 장에 직접 그림(외부 파일 없음). 움직임 줄이기 설정이면 한 번만 그리고 멈춤.
-  const NEB = [ // 성운: 셜록 색(황동·녹청·버건디·안개)만 씀
-    ['201,162,39', 0.075], ['110,139,116', 0.11], ['122,31,43', 0.16], ['92,102,112', 0.12], ['201,162,39', 0.05], ['122,31,43', 0.09], ['110,139,116', 0.07],
-  ];
-  const blobs = NEB.map(([c, a], i) => ({ x: hash01('bx' + i), y: hash01('by' + i), r: 0.28 + hash01('br' + i) * 0.36, sp: 0.000025 + hash01('bs' + i) * 0.00004, ph: hash01('bp' + i) * 6.28, c, a, par: 0.01 + hash01('bq' + i) * 0.02 }));
-  const STAR_C = ['232,220,192', '232,220,192', '232,220,192', '224,190,87', '232,220,192', '152,187,160', '224,190,87', '208,100,112'];
-  const stars = Array.from({ length: 230 }, (_, i) => {
-    const layer = i % 3; // 0 먼 별(작고 느림) · 2 가까운 별(크고 빠름)
-    return { x: hash01('sx' + i), y: hash01('sy' + i), layer, par: [0.015, 0.04, 0.09][layer], r: [0.45, 0.75, 1.1][layer] + hash01('sr' + i) * 0.5, a: 0.3 + hash01('sa' + i) * 0.55, tw: hash01('st' + i) * 6.28, tws: 0.0006 + hash01('sw' + i) * 0.0018, c: STAR_C[Math.floor(hash01('sc' + i) * STAR_C.length)], glint: hash01('sg' + i) > 0.95 };
-  });
-  const dust = Array.from({ length: 60 }, (_, i) => ({ x: hash01('dx' + i), y: hash01('dy' + i), s: 0.6 + hash01('ds' + i) * 1.6, vx: (hash01('dv' + i) - 0.3) * 0.000012, vy: -(0.000006 + hash01('dw' + i) * 0.000014), ph: hash01('dp' + i) * 6.28 }));
-  const orbits = [ // 원 둘레를 기울어져 도는 궤도와 그 위의 작은 빛
-    { R: 225, k: 0.34, tilt: -0.38, sp: 0.00011, c: '224,190,87' },
-    { R: 300, k: 0.22, tilt: 0.52, sp: -0.00007, c: '152,187,160' },
-    { R: 560, k: 0.42, tilt: 0.12, sp: 0.00004, c: '208,100,112' },
-  ];
-  function resizeCanvas() {
-    vw = window.innerWidth; vh = window.innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
-    fog.width = Math.round(vw * dpr); fog.height = Math.round(vh * dpr);
-  }
-  const wrap = (v, m) => ((v % m) + m) % m;
-  let mote = null; // 먼지 한 알 그림을 미리 만들어 두고 찍기만 함 (매 장면 그라데이션을 새로 만들지 않게)
-  function moteSprite() {
-    if (mote) return mote;
-    mote = document.createElement('canvas'); mote.width = mote.height = 32;
-    const c = mote.getContext('2d'), g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, 'rgba(224,190,87,.9)'); g.addColorStop(0.35, 'rgba(224,190,87,.35)'); g.addColorStop(1, 'rgba(224,190,87,0)');
-    c.fillStyle = g; c.fillRect(0, 0, 32, 32);
-    return mote;
-  }
-  function drawFog(t) {
-    const A = areaBox(), s = cam.s, ox = A.cx - cam.x * s, oy = A.cy - cam.y * s, big = Math.max(vw, vh);
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fog.width, fog.height); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // 1) 성운 빛
-    for (const b of blobs) {
-      const x = (b.x + Math.sin(t * b.sp + b.ph) * 0.12) * vw - cam.x * s * b.par, y = (b.y + Math.cos(t * b.sp * 0.8 + b.ph) * 0.1) * vh - cam.y * s * b.par, r = b.r * big;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${b.c},${b.a})`); g.addColorStop(0.45, `rgba(${b.c},${b.a * 0.45})`); g.addColorStop(1, `rgba(${b.c},0)`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+    if (i % 2 === 0) {
+      const cx0 = kind === 'screen' ? -22 : 40;
+      g.append(S('rect', { x: cx0 - 5, y: -12, width: 10, height: 8, rx: 2, fill: '#d9cfb8' }), S('path', { d: `M${cx0 + 5} -10 q4 1 0 5`, stroke: '#d9cfb8', 'stroke-width': 1.4, fill: 'none' }));
+      for (let j = 0; j < 2; j++) g.append(S('path', { d: `M${cx0 - 2 + j * 4} -14 q-4 -6 0 -12 q4 -6 0 -12`, stroke: '#d6cdb6', 'stroke-width': 1.5, fill: 'none', 'stroke-linecap': 'round', class: 'st-steam', style: dl(9 + j) }));
     }
-    // 2) 별 (세 겹, 카메라를 따라 조금씩 다르게 움직임 → 깊이감)
-    for (const st of stars) {
-      const x = wrap(st.x * vw - cam.x * s * st.par, vw), y = wrap(st.y * vh - cam.y * s * st.par, vh);
-      const tw = RM.matches ? 0.8 : 0.55 + 0.45 * Math.sin(t * st.tws + st.tw);
-      ctx.globalAlpha = st.a * tw; ctx.fillStyle = `rgb(${st.c})`;
-      ctx.beginPath(); ctx.arc(x, y, st.r, 0, Math.PI * 2); ctx.fill();
-      if (st.glint) {
-        ctx.globalAlpha = st.a * tw * 0.5; ctx.fillRect(x - st.r * 5, y - 0.4, st.r * 10, 0.8); ctx.fillRect(x - 0.4, y - st.r * 5, 0.8, st.r * 10);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, st.r * 7); g.addColorStop(0, `rgba(${st.c},.35)`); g.addColorStop(1, `rgba(${st.c},0)`);
-        ctx.globalAlpha = tw; ctx.fillStyle = g; ctx.fillRect(x - st.r * 7, y - st.r * 7, st.r * 14, st.r * 14);
+    g.append(S('text', { x: 0, y: 52, 'text-anchor': 'middle', class: 'st-lab' }, role));
+    return g;
+  }
+  function buildStaff() {
+    const svg = S('svg', { viewBox: '0 0 600 800', preserveAspectRatio: 'xMidYMax slice', class: 'ops-staff-svg', 'aria-hidden': 'true' });
+    svg.append(S('defs', null,
+      S('radialGradient', { id: 'stLamp' }, S('stop', { offset: '0', 'stop-color': '#F4D27A', 'stop-opacity': '.75' }), S('stop', { offset: '1', 'stop-color': '#F4D27A', 'stop-opacity': '0' })),
+      S('radialGradient', { id: 'stGas' }, S('stop', { offset: '0', 'stop-color': '#FFE7A8', 'stop-opacity': '.7' }), S('stop', { offset: '1', 'stop-color': '#FFE7A8', 'stop-opacity': '0' })),
+      S('linearGradient', { id: 'stWin', x1: 0, y1: 0, x2: 0, y2: 1 }, S('stop', { offset: '0', 'stop-color': '#34404c' }), S('stop', { offset: '1', 'stop-color': '#171c23' }))));
+    // 벽 · 창문 · 책장 · 바닥
+    svg.append(S('rect', { x: 0, y: 0, width: 600, height: 270, fill: '#1b2029' }), S('rect', { x: 0, y: 266, width: 600, height: 534, fill: '#211a12' }), S('rect', { x: 0, y: 262, width: 600, height: 5, fill: '#2e2318' }));
+    for (const wx of [40, 430]) svg.append(S('g', null, S('rect', { x: wx, y: 44, width: 130, height: 170, fill: 'url(#stWin)', stroke: '#3a2c1d', 'stroke-width': 6 }), S('line', { x1: wx + 65, y1: 44, x2: wx + 65, y2: 214, stroke: '#3a2c1d', 'stroke-width': 4 }), S('line', { x1: wx, y1: 129, x2: wx + 130, y2: 129, stroke: '#3a2c1d', 'stroke-width': 4 })));
+    const shelf = S('g', null, S('rect', { x: 214, y: 34, width: 172, height: 222, fill: '#21170e' }));
+    for (let r = 0; r < 4; r++) {
+      let x = 220;
+      while (x < 380) {
+        const w = 5 + Math.floor(hash01(`bk${r}-${x}`) * 9), hh = 30 + hash01(`bh${r}-${x}`) * 16;
+        shelf.append(S('rect', { x, y: 34 + 54 * r + (50 - hh), width: Math.min(w, 380 - x), height: hh, fill: ['#5a2a26', '#3d4a3a', '#6b5530', '#2d3442', '#4a3826'][Math.floor(hash01(`bc${r}-${x}`) * 5)] }));
+        x += w + 1;
       }
+      shelf.append(S('rect', { x: 214, y: 84 + 54 * r, width: 172, height: 4, fill: '#3a2c1d' }));
     }
-    ctx.globalAlpha = 1;
-    // 3) 희미한 격자 (지도와 함께 움직임)
-    let step = 120; while (step * s < 36) step *= 2;
-    ctx.lineWidth = 1; ctx.strokeStyle = intro ? 'rgba(201,162,39,0.022)' : 'rgba(201,162,39,0.04)'; ctx.beginPath();
-    for (let x = Math.floor(-ox / s / step) * step; x * s + ox < vw; x += step) { const X = Math.round(x * s + ox) + 0.5; ctx.moveTo(X, 0); ctx.lineTo(X, vh); }
-    for (let y = Math.floor(-oy / s / step) * step; y * s + oy < vh; y += step) { const Y = Math.round(y * s + oy) + 0.5; ctx.moveTo(0, Y); ctx.lineTo(vw, Y); }
-    ctx.stroke();
-    // 4) 거리 고리 (왓슨 원을 가운데로)
-    ctx.strokeStyle = 'rgba(201,162,39,0.09)';
-    for (const R of [420, 780, 1140]) {
-      const r = R * s; ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, L = i % 6 === 0 ? 9 : 4; ctx.moveTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); ctx.lineTo(ox + Math.cos(a) * (r - L), oy + Math.sin(a) * (r - L)); }
-      ctx.stroke();
-    }
-    // 5) 기울어진 궤도와 그 위를 도는 빛
-    for (const o of orbits) {
-      const rx = o.R * s, ry = o.R * s * o.k, ang = RM.matches ? 0.8 : t * o.sp;
-      ctx.strokeStyle = `rgba(${o.c},0.13)`; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, o.tilt, 0, Math.PI * 2); ctx.stroke();
-      const ca = Math.cos(o.tilt), sa = Math.sin(o.tilt), ex = Math.cos(ang) * rx, ey = Math.sin(ang) * ry;
-      const px = ox + ex * ca - ey * sa, py = oy + ex * sa + ey * ca, gr = 10 + 6 * s;
-      const g = ctx.createRadialGradient(px, py, 0, px, py, gr); g.addColorStop(0, `rgba(${o.c},.85)`); g.addColorStop(0.25, `rgba(${o.c},.3)`); g.addColorStop(1, `rgba(${o.c},0)`);
-      ctx.fillStyle = g; ctx.fillRect(px - gr, py - gr, gr * 2, gr * 2);
-    }
-    // 6) 천천히 떠오르는 먼지
-    for (const p of dust) {
-      const x = wrap((p.x + t * p.vx) * vw - cam.x * s * 0.06, vw), y = wrap((p.y + t * p.vy + Math.sin(t * 0.0004 + p.ph) * 0.006) * vh - cam.y * s * 0.06, vh);
-      ctx.globalAlpha = 0.2 + 0.35 * Math.abs(Math.sin(t * 0.0005 + p.ph * 3));
-      const r = p.s * 2.8; ctx.drawImage(moteSprite(), x - r, y - r, r * 2, r * 2);
-    }
-    ctx.globalAlpha = 1;
-    // 7) 가장자리 어둡게
-    const v = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.32, vw / 2, vh / 2, big * 0.78);
-    v.addColorStop(0, 'rgba(5,6,9,0)'); v.addColorStop(1, 'rgba(5,6,9,0.72)'); ctx.fillStyle = v; ctx.fillRect(0, 0, vw, vh);
+    svg.append(shelf);
+    // 천장에 걸린 가스등 둘
+    for (const gx of [150, 470]) svg.append(S('g', null, S('line', { x1: gx, y1: 0, x2: gx, y2: 26, stroke: '#4a3a22', 'stroke-width': 2 }), S('circle', { cx: gx, cy: 34, r: 46, fill: 'url(#stGas)', class: 'st-gas' }), S('path', { d: `M${gx - 8} 26 L${gx + 8} 26 L${gx + 5} 40 L${gx - 5} 40 Z`, fill: '#8a6f2a' })));
+    // 서류를 나르는 사람 (뒤쪽 벽 앞을 오감)
+    svg.append(S('g', { transform: 'translate(0 300) scale(.6)' }, S('g', { class: 'st-courier' },
+      S('circle', { cx: 0, cy: -70, r: 10, fill: '#262c37' }), S('rect', { x: -9, y: -92, width: 18, height: 18, fill: '#0c0e12' }), S('rect', { x: -14, y: -76, width: 28, height: 3.5, fill: '#0c0e12' }),
+      S('path', { d: 'M-14 -58 L14 -58 L12 -14 L-12 -14 Z', fill: '#1d222b' }),
+      S('g', { class: 'st-leg' }, S('line', { x1: -5, y1: -14, x2: -9, y2: 12, stroke: '#1d222b', 'stroke-width': 6, 'stroke-linecap': 'round' })),
+      S('g', { class: 'st-leg b' }, S('line', { x1: 5, y1: -14, x2: 9, y2: 12, stroke: '#1d222b', 'stroke-width': 6, 'stroke-linecap': 'round' })),
+      S('rect', { x: 10, y: -48, width: 20, height: 26, fill: '#e8dcc0', transform: 'rotate(-8 20 -35)' }))));
+    const ST = [
+      [150, 360, 0.6, '화면', 'screen'], [450, 362, 0.6, '서버', 'type'],
+      [120, 480, 0.74, '저장소', 'write'], [440, 486, 0.74, '연결', 'screen'],
+      [170, 610, 0.88, '잠금', 'type'], [455, 618, 0.88, '알림', 'screen'],
+      [125, 742, 1.0, '두뇌', 'write'], [430, 748, 1.0, '검사', 'type'],
+    ];
+    ST.forEach(([x, y, k, role, kind], i) => svg.append(station(x, y, k, role, kind, i)));
+    return h('div', { class: 'ops-staff', 'aria-hidden': 'true' }, svg);
   }
 
-  // ---------- 매 장면 ----------
-  let clockMin = -1, dirty = true;
-  function kick() { dirty = true; if (visible && !raf) raf = requestAnimationFrame(frame); }
-  function frame(t) {
-    raf = 0;
-    if (!visible) return;
-    const dt = lastT ? Math.min(64, t - lastT) : 16; lastT = t;
-    if (camAnim) {
-      const k = clamp((t - camAnim.t0) / camAnim.dur, 0, 1), e = ease(k), f = camAnim.from, to = camAnim.to;
-      cam.x = f.x + (to.x - f.x) * e; cam.y = f.y + (to.y - f.y) * e; cam.s = Math.exp(Math.log(f.s) + (Math.log(to.s) - Math.log(f.s)) * e);
-      if (k >= 1) camAnim = null;
+  // ---------- 담배 연기·안개 (캔버스 한 장, 낮은 해상도, 초당 장면 수 제한) ----------
+  const SM = { sprites: [], fog: [], wisps: [], last: 0, emit: 0, raf: 0, k: 0.5, w: 0, h: 0 };
+  const coarse = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
+  function smokeSprite(seed) {
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 9; i++) {
+      const x = 80 + (hash01(seed + 'x' + i) - 0.5) * 56, y = 80 + (hash01(seed + 'y' + i) - 0.5) * 44, r = 22 + hash01(seed + 'r' + i) * 20;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(214,206,188,.26)'); gr.addColorStop(0.55, 'rgba(196,188,170,.10)'); gr.addColorStop(1, 'rgba(186,178,160,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 160, 160);
     }
-    applyCam();
-    const still = RM.matches;
-    for (const p of panels.values()) {
-      if (p.el.hidden) continue;
-      if (p.vel) { p.x += p.vel.x * dt; p.y += p.vel.y * dt; p.vel.x *= 0.96; p.vel.y *= 0.96; }
-      const drag = gesture && gesture.p === p;
-      const fx = still || drag ? 0 : Math.sin(t / 2700 + p.phase) * 5, fy = still || drag ? 0 : Math.cos(t / 3300 + p.phase * 1.3) * 7;
-      p.rx = p.x + fx; p.ry = p.y + fy;
-      p.el.style.transform = `translate(${(p.rx - p.w / 2).toFixed(1)}px, ${(p.ry - p.h / 2).toFixed(1)}px)`;
-    }
-    core.rx = 0; core.ry = 0;
-    updateLinks(t);
-    drawFog(t);
-    const now = new Date();
-    if (now.getMinutes() !== clockMin) { clockMin = now.getMinutes(); paintClock(now); }
-    dirty = false;
-    if (!still || camAnim || gesture) raf = requestAnimationFrame(frame);
+    return c;
   }
+  function initSmoke() {
+    SM.sprites = [0, 1, 2, 3].map((i) => smokeSprite('sm' + i));
+    const n = coarse || tall ? 9 : 16;
+    SM.fog = Array.from({ length: n }, (_, i) => ({
+      x: hash01('fx' + i), y: 0.1 + hash01('fy' + i) * 0.95, r: 0.32 + hash01('fr' + i) * 0.4,
+      vx: (0.35 + hash01('fv' + i)) * 0.0000075 * (hash01('fd' + i) > 0.3 ? 1 : -1), vy: -(0.000002 + hash01('fw' + i) * 0.000004),
+      a: 0.16 + hash01('fa' + i) * 0.24, rot: hash01('fo' + i) * 6.28, vr: (hash01('fq' + i) - 0.5) * 0.00006, spr: i % 4, ph: hash01('fp' + i) * 6.28,
+    }));
+  }
+  function resizeSmoke() {
+    if (!smoke) return;
+    SM.k = coarse || tall ? 0.4 : 0.5;
+    SM.w = vw; SM.h = vh;
+    smoke.width = Math.max(1, Math.round(vw * SM.k)); smoke.height = Math.max(1, Math.round(vh * SM.k));
+    if (RM.matches) drawSmoke(performance.now(), 0);
+  }
+  // 담배 연기가 피어오르는 곳 (화면 비율): 왼쪽 책상 재떨이 · 오른쪽 직원 방
+  const sources = () => (tall ? [[0.2, 0.99]] : [[0.3, 0.995], [Math.min(0.92, coreBox.cx / vw + (coreBox.D / vw) * 0.62), 0.97]]);
+  function drawSmoke(t, dt) {
+    const c = sctx, W = SM.w, H = SM.h, big = Math.max(W, H);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, smoke.width, smoke.height); c.setTransform(SM.k, 0, 0, SM.k, 0, 0);
+    // 1) 방 안에 가라앉은 안개
+    for (const f of SM.fog) {
+      if (dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.x > 1.35) f.x = -0.35; if (f.x < -0.35) f.x = 1.35; if (f.y < -0.3) f.y = 1.25; }
+      const r = f.r * big, x = f.x * W, y = f.y * H + Math.sin(t * 0.00012 + f.ph) * 18;
+      c.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 0.0002 + f.ph));
+      c.save(); c.translate(x, y); c.rotate(f.rot); c.drawImage(SM.sprites[f.spr], -r, -r, r * 2, r * 2); c.restore();
+    }
+    // 2) 가늘게 피어오르는 담배 연기
+    if (dt) {
+      SM.emit += dt;
+      const every = coarse || tall ? 520 : 300, cap = coarse || tall ? 18 : 34;
+      while (SM.emit > every) {
+        SM.emit -= every;
+        if (SM.wisps.length < cap) for (const [sx, sy] of sources()) SM.wisps.push({ x: sx * W, y: sy * H, age: 0, life: 8000 + Math.random() * 4000, seed: Math.random() * 6.28, spr: Math.floor(Math.random() * 4), rot: Math.random() * 6.28 });
+      }
+      for (const w of SM.wisps) { w.age += dt; w.y -= dt * (0.028 + 0.01 * Math.sin(w.seed)); w.x += Math.sin(w.age * 0.0011 + w.seed) * dt * 0.022 + dt * 0.006; w.rot += dt * 0.0002; }
+      SM.wisps = SM.wisps.filter((w) => w.age < w.life);
+    }
+    for (const w of SM.wisps) {
+      const u = w.age / w.life, r = 14 + u * 150;
+      c.globalAlpha = Math.min(1, u * 6) * (1 - u) * 0.9;
+      c.save(); c.translate(w.x, w.y); c.rotate(w.rot); c.drawImage(SM.sprites[w.spr], -r, -r * 0.8, r * 2, r * 1.6); c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  function smokeLoop(t) {
+    SM.raf = 0;
+    if (!visible || document.hidden || RM.matches) return;
+    const fpsGap = coarse || tall ? 50 : 33; // 휴대폰 초당 20장, 컴퓨터 30장
+    if (!SM.last) SM.last = t;
+    if (t - SM.last >= fpsGap) { drawSmoke(t, Math.min(120, t - SM.last)); SM.last = t; }
+    SM.raf = requestAnimationFrame(smokeLoop);
+  }
+  function startSmoke() {
+    if (RM.matches) { drawSmoke(performance.now(), 0); return; }
+    if (!SM.raf) { SM.last = 0; SM.raf = requestAnimationFrame(smokeLoop); }
+  }
+  function stopSmoke() { if (SM.raf) cancelAnimationFrame(SM.raf); SM.raf = 0; SM.last = 0; }
 
   // ---------- 가운데 (왓슨) ----------
   function buildCore() {
@@ -651,21 +612,18 @@
     const ring3 = S('svg', { viewBox: '-150 -150 300 300', class: 'r3', 'aria-hidden': 'true' },
       S('circle', { r: 96, class: 'c-arc', 'stroke-dasharray': '60 22 8 22 120 40' }),
       S('circle', { r: 150, class: 'c-pulse' }));
-    // 시계는 원 밖(화면 위 가운데, buildClock)으로 옮김. 원 안에는 'watson' 글자만 (2026-12-03)
-    coreEl = h('div', { class: 'ops-core', role: 'button', tabindex: 0, 'aria-label': '왓슨. 누르면 작전실이 열립니다' }, ring1, ring2, ring3,
+    coreEl = h('div', { class: 'ops-core', role: 'button', tabindex: 0, 'aria-label': '왓슨. 누르면 듣기 시작', 'aria-pressed': 'false' }, ring1, ring2, ring3,
       h('div', { class: 'core-in' },
         h('div', { class: 'core-word', 'aria-hidden': 'true' }, 'watson'),
-        h('div', { class: 'core-state', id: 'opsState' }, '눌러서 열기')));
-    coreEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (intro) reveal(); else micToggle(); } });
-    core.el = coreEl;
-    world.append(coreEl);
+        h('div', { class: 'core-state', id: 'opsState' }, '')));
+    coreEl.addEventListener('click', () => micToggle());
+    coreEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); micToggle(); } });
+    return coreEl;
   }
   function buildClock() {
     clockEl = h('div', { class: 'ops-clock', 'aria-label': '지금 시각' },
       h('div', { class: 'ops-time num', id: 'opsTime' }, '--:--'),
-      h('div', { class: 'ops-date serif', id: 'opsDate' }, ''));
-    // 시계 크기가 바뀌는 동안 잰 위쪽 높이로 원 자리를 잡았으므로, 다 바뀐 뒤 한 번 더 맞춤
-    clockEl.addEventListener('transitionend', (e) => { if (e.propertyName === 'font-size' && intro && visible && !gesture) introCam(true); });
+      h('div', { class: 'ops-date', id: 'opsDate' }, ''));
     return clockEl;
   }
   function paintClock(now) {
@@ -675,137 +633,21 @@
   }
   function coreState(t) { const el = document.getElementById('opsState'); if (el) el.textContent = t; }
 
-  // ---------- 손가락·마우스 ----------
-  const pts = new Map();
-  let gesture = null, lastTap = { t: 0, x: 0, y: 0 };
-  const interactive = (el) => el.closest('button, a, input, select, textarea, summary, label, .ops-lock, .lock-chip');
-  function onDown(e) {
-    if (e.button > 0) return;
-    if (interactive(e.target)) return;
-    if (e.target.closest('.ops-scroll') && !e.target.closest('.ops-ph')) return; // 문서 판 안은 글 넘기기
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    try { stage.setPointerCapture(e.pointerId); } catch { /* 없음 */ }
-    camAnim = null;
-    if (pts.size === 2) {
-      if (intro) { gesture = { type: 'pinch', intro: true }; return; } // 첫 화면에서 꼬집으면 작전실 열기
-      if (gesture && gesture.p) { gesture.p.userMoved = true; }
-      const [a, b] = [...pts.values()], A = areaBox(), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: cam.s, wx: (mx - A.cx) / cam.s + cam.x, wy: (my - A.cy) / cam.s + cam.y };
-      kick(); return;
-    }
-    if (pts.size > 2) return;
-    const panelEl = e.target.closest('.ops-panel');
-    const isCore = !!e.target.closest('.ops-core');
-    if (panelEl) {
-      const p = panels.get(panelEl.dataset.id); if (!p) return;
-      front(p);
-      gesture = { type: 'panel', p, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y, moved: false, samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }] };
-    } else {
-      gesture = { type: 'pan', core: isCore, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
-      stage.classList.add('grabbing');
-    }
-    kick();
-  }
-  function onMove(e) {
-    if (!pts.has(e.pointerId) || !gesture) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (gesture.type === 'pinch') {
-      if (gesture.intro || pts.size < 2) return;
-      const [a, b] = [...pts.values()], A = areaBox(), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const ns = clamp(gesture.s0 * (Math.hypot(a.x - b.x, a.y - b.y) / gesture.d0), 0.2, 2.4);
-      cam.s = ns; cam.x = gesture.wx - (mx - A.cx) / ns; cam.y = gesture.wy - (my - A.cy) / ns;
-    } else {
-      const dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
-      if (!gesture.moved && Math.hypot(dx, dy) > 6) gesture.moved = true;
-      if (!gesture.moved) return;
-      if (intro) return; // 첫 화면은 움직이지 않음 (손을 떼면 열림)
-      if (gesture.type === 'panel') {
-        const p = gesture.p; p.x = gesture.ox + dx / cam.s; p.y = gesture.oy + dy / cam.s;
-        gesture.samples.push({ t: performance.now(), x: e.clientX, y: e.clientY }); if (gesture.samples.length > 8) gesture.samples.shift();
-      } else { cam.x = gesture.cx - dx / cam.s; cam.y = gesture.cy - dy / cam.s; }
-    }
-    kick();
-  }
-  function onUp(e) {
-    if (!pts.has(e.pointerId)) return;
-    pts.delete(e.pointerId);
-    stage.classList.remove('grabbing');
-    const g = gesture;
-    if (!g) return;
-    if (g.type === 'pinch') {
-      if (g.intro) { gesture = null; reveal(); return; }
-      if (pts.size === 1) { const [r] = [...pts.values()]; gesture = { type: 'pan', sx: r.x, sy: r.y, cx: cam.x, cy: cam.y, moved: true }; } else gesture = null;
-      kick(); return;
-    }
-    gesture = null;
-    if (e.type === 'pointercancel') { kick(); return; }
-    if (intro) {
-      // 첫 화면: 원 누르기 · 빈 곳 밀기 · 빈 곳 두 번 누르기 → 작전실 열기
-      const now = performance.now();
-      if (g.core || g.moved) reveal();
-      else if (now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 34) { lastTap.t = 0; reveal(); }
-      else lastTap = { t: now, x: e.clientX, y: e.clientY };
-      kick(); return;
-    }
-    if (g.type === 'panel') {
-      const p = g.p;
-      if (!g.moved) { if (hotId !== p.id) summon(p); }
-      else {
-        const s = g.samples, b = s[s.length - 1], a = s.find((x) => x.t >= b.t - 110) || s[0], dt = Math.max(1, b.t - a.t);
-        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, sp = Math.hypot(vx, vy);
-        if (sp > 0.9 && performance.now() - b.t < 100) toss(p, vx, vy); else p.userMoved = true; // 세게 밀면 치우기
-      }
-    } else if (!g.moved) {
-      if (g.core) micToggle();
-      else {
-        const now = performance.now();
-        if (now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 34) { overview(); lastTap.t = 0; }
-        else { lastTap = { t: now, x: e.clientX, y: e.clientY }; if (hotId) clearHot(); }
-      }
-    }
-    kick();
-  }
-  function onWheel(e) {
-    const sc = e.target.closest('.ops-scroll');
-    if (sc && !e.ctrlKey && sc.scrollHeight > sc.clientHeight + 2) return; // 문서 판 안은 글 넘기기
-    if (e.target.closest('.ops-top, .ops-bottom')) return;
-    e.preventDefault();
-    if (intro) { reveal(); return; } // 첫 화면에서 휠·트랙패드 → 작전실 열기
-    if (performance.now() < inputHold) return; // 열리는 동안 들어온 휠은 무시
-    camAnim = null;
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1;
-    const dx = e.deltaX * unit, dy = e.deltaY * unit;
-    const mouseWheel = e.deltaMode !== 0 || (dx === 0 && Math.abs(dy) >= 50 && Number.isInteger(dy));
-    if (e.ctrlKey || e.metaKey || mouseWheel) zoomAt(e.clientX, e.clientY, cam.s * Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0016)));
-    else { cam.x += dx / cam.s; cam.y += dy / cam.s; kick(); }
-  }
-  let gs = null;
-  function onGesture(e) {
-    e.preventDefault();
-    if (e.type === 'gesturestart') { gs = pts.size ? null : { s0: cam.s }; return; }
-    if (e.type === 'gestureend') { gs = null; return; }
-    if (intro) { gs = null; reveal(); return; }
-    if (performance.now() < inputHold) return;
-    if (gs) zoomAt(e.clientX || vw / 2, e.clientY || vh / 2, gs.s0 * e.scale);
-  }
+  // ---------- 키보드 ----------
   function onKey(e) {
     if (!visible || e.defaultPrevented) return;
-    if (document.getElementById('watsonGate') && document.getElementById('watsonGate').style.display !== 'none') return;
+    const gate = document.getElementById('watsonGate');
+    if (gate && gate.style.display !== 'none') return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
-    if (e.target !== document.body && e.target.closest && e.target.closest('.ops-panel, .ops-core, button, a') && (e.key === ' ' || e.key === 'Enter')) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const A = areaBox();
-    if (e.key === ' ') { e.preventDefault(); micToggle(); }
-    else if (e.key === '/') { e.preventDefault(); if (intro) reveal(); setTimeout(() => cmdInput.focus(), 0); }
-    else if (e.key === 'Home') { e.preventDefault(); setIntro(true); }
-    else if (intro && (e.key === 'Enter' || e.key === 'Escape' || e.key === '0')) { e.preventDefault(); reveal(); }
-    else if (intro) return; // 첫 화면에서는 확대·이동 키를 쓰지 않음
-    else if (e.key === 'Escape' && api && api.unlockOpen()) api.closeUnlock();
-    else if (e.key === 'Escape' || e.key === '0') overview();
-    else if (e.key === '+' || e.key === '=') zoomAt(A.cx, A.cy, cam.s * 1.25);
-    else if (e.key === '-' || e.key === '_') zoomAt(A.cx, A.cy, cam.s / 1.25);
-    else if (e.key.startsWith('Arrow')) { e.preventDefault(); camAnim = null; const k = 90 / cam.s; if (e.key === 'ArrowLeft') cam.x -= k; if (e.key === 'ArrowRight') cam.x += k; if (e.key === 'ArrowUp') cam.y -= k; if (e.key === 'ArrowDown') cam.y += k; kick(); }
+    if (e.key === 'Escape') {
+      if (api && api.unlockOpen()) api.closeUnlock();
+      else if (!closeDoc()) unfocus();
+      return;
+    }
+    if (e.key === 'Home') { e.preventDefault(); reset(); return; }
+    if (e.key === ' ' && !(e.target !== document.body && e.target.closest && e.target.closest('.ops-panel, .ops-core, button, a, summary'))) { e.preventDefault(); micToggle(); }
   }
 
   // ---------- 음성 ----------
@@ -814,16 +656,13 @@
   function setListening(on) {
     listening = on;
     root.classList.toggle('listening', on);
-    micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    micBtn.querySelector('.lab').textContent = on ? '듣는 중' : '말하기';
-    coreState(on ? '듣고 있습니다…' : idleText());
-    kick();
+    coreEl.setAttribute('aria-pressed', on ? 'true' : 'false');
+    coreState(on ? '듣고 있습니다…' : '');
   }
   function micToggle() { if (listening) stopMic(); else startMic(); }
   function stopMic() { try { if (rec) rec.stop(); } catch { /* 없음 */ } }
   function startMic() {
-    if (intro) reveal(); // 들은 말·대답 칸이 보이도록 작전실을 엶
-    if (!SR) { caption('', '이 브라우저는 음성 인식을 지원하지 않습니다. 아래 칸에 글로 적어 주세요.'); cmdInput.focus(); return; }
+    if (!SR) { micDenied('이 브라우저는 음성 인식을 지원하지 않습니다. '); return; }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
     try {
       rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
@@ -839,45 +678,59 @@
       };
       rec.onerror = (e) => {
         setListening(false);
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micDenied();
-        else if (e.error === 'no-speech') caption('', '아무 말도 듣지 못했습니다. 다시 눌러 말씀해 주세요.');
-        else if (e.error === 'network') caption('', '음성 인식 연결이 끊겼습니다. 아래 칸에 글로 적어 주세요.');
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micDenied('마이크를 쓸 수 없습니다. ');
+        else if (e.error === 'no-speech') caption('', '아무 말도 듣지 못했습니다. 왓슨을 다시 눌러 말씀해 주세요.');
+        else if (e.error === 'network') caption('', '음성 인식 연결이 끊겼습니다. 잠시 뒤 다시 눌러 주세요.');
         else if (e.error !== 'aborted') caption('', `음성 인식을 하지 못했습니다 (${e.error}).`);
       };
       rec.onend = () => setListening(false);
       rec.start();
-    } catch (err) { setListening(false); caption('', '음성 인식을 시작하지 못했습니다. 아래 칸에 글로 적어 주세요.'); }
+    } catch (err) { setListening(false); caption('', '음성 인식을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
   }
-  function micDenied() {
-    capSaid.replaceChildren('마이크를 쓸 수 없습니다. 아래 칸에 글로 적거나 ', h('a', { href: '#today', class: 'ops-inline' }, '목록 화면'), '을 쓰세요.');
-    micBtn.classList.add('off');
+  function micDenied(why) {
+    capHeard.textContent = '';
+    capSaid.replaceChildren(why, h('a', { href: '#today', class: 'ops-inline' }, '목록 화면'), '을 쓰세요.');
+    capSync();
+  }
+  // 목소리: 한국어 남자 목소리를 고르고, 낮고 느긋하게 (2026-12-03)
+  let koVoice = null, koMale = false;
+  const isFemale = (n) => /female|여성|여자|yuna|sora|sunhi|sun-hi|heami|seoyeon|jimin|yujin|jiyoung|google\s*한국/i.test(n || '');
+  const isMale = (n) => !isFemale(n) && /injoon|hyunsu|bongjin|gookmin|minsu|jinho|\bmale\b|남성|남자/i.test(n || '');
+  function pickVoice() {
+    if (!window.speechSynthesis) return;
+    let vs = [];
+    try { vs = speechSynthesis.getVoices() || []; } catch { vs = []; }
+    const ko = vs.filter((v) => /^ko/i.test(v.lang || '') || /korean|한국/i.test(v.name || ''));
+    if (!ko.length) { koVoice = null; koMale = false; return; }
+    const score = (v) => (isMale(v.name) ? 10 : 0) + (isFemale(v.name) ? -5 : 0) + (/online|natural|neural|premium|enhanced/i.test(v.name) ? 2 : 0) + (/^ko[-_]KR/i.test(v.lang || '') ? 1 : 0);
+    koVoice = [...ko].sort((a, b) => score(b) - score(a))[0];
+    koMale = isMale(koVoice.name);
   }
   function speak(t) {
     if (!voiceOn || !window.speechSynthesis || !t) return;
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.05;
-      const v = speechSynthesis.getVoices().find((x) => /^ko/i.test(x.lang)); if (v) u.voice = v;
+      if (!koVoice) pickVoice();
+      const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR';
+      if (koVoice) u.voice = koVoice;
+      u.pitch = koMale ? 0.65 : 0.55; // 남자 목소리가 없으면 더 낮춤
+      u.rate = 0.9;
       speechSynthesis.speak(u);
     } catch { /* 소리 없이 진행 */ }
   }
-  function caption(heard, said) { capHeard.textContent = heard ? `“${heard}”` : ''; capSaid.textContent = said || ''; }
-  function reply(t, talk = true) { capSaid.textContent = t; if (talk) speak(t); }
+  const capSync = () => { if (capEl) capEl.classList.toggle('on', !!(capHeard.textContent || capSaid.textContent)); };
+  function caption(heard, said) { capHeard.textContent = heard ? `“${heard}”` : ''; capSaid.textContent = said || ''; capSync(); }
+  function reply(t, talk = true) { capSaid.textContent = t; capSync(); if (talk) speak(t); }
 
   // ---------- 명령 알아듣기 ----------
   const norm = (t) => String(t || '').toLowerCase().replace(/[\s.,!?~·'"“”‘’()\-]/g, '').replace(/^(왓슨|watson|헤이|야)+/, '');
   const CMDS = [
     { k: ['도움말', '뭐할수', '무엇을할수', '명령어', '사용법', '어떻게써'], run: () => { openHelp(); reply('쓸 수 있는 말을 띄웁니다.'); } },
     { k: ['목록화면', '기본화면', '예전화면', '메뉴화면', '목록으로', '목록보기'], run: () => { reply('목록 화면으로 갑니다.'); setTimeout(() => api.classic(), 350); } },
-    { k: ['첫화면', '처음화면', '처음으로', '시작화면', '왓슨만', '다숨겨', '접어'], run: () => { setIntro(true); reply('첫 화면으로 돌아갑니다.'); } },
-    { k: ['전체보기', '전체화면', '다보여', '한눈에', '원래대로', '리셋', '작전실'], run: () => { overview(); reply('전체를 보여 드립니다.'); } },
-    { k: ['다닫아', '모두닫아', '전부닫아', '다치워', '화면정리'], run: () => { closeDocs(); overview(); reply('정리했습니다.'); } },
-    { k: ['다불러', '모두불러', '전부불러', '다시불러', '되돌려'], run: () => { const n = recallAll(); overview(); reply(n ? `치운 판 ${n}개를 다시 불렀습니다.` : '치운 판이 없습니다.'); } },
+    { k: ['221b', '이이일비', '이백이십일비', '베이커가', '첫화면', '처음화면', '처음으로', '시작화면', '홈화면', '전체보기', '원래대로', '리셋', '작전실', '다닫아', '모두닫아', '전부닫아', '다치워', '화면정리'], run: () => { reset(); reply('221B로 돌아왔습니다.'); } },
     { k: ['잠금풀', '잠금해제', '풀어줘', '비밀번호'], run: () => { if (!api.hasLock()) reply('잠긴 문구가 없습니다.'); else { api.openUnlock(); reply('비밀번호를 넣어 주세요. 입력은 주인님께서 직접 해 주셔야 합니다.'); } } },
     { k: ['다시잠가', '잠가줘', '잠그'], run: () => { if (api.unlocked()) { api.relock(); reply('다시 잠갔습니다.'); } else reply('이미 잠겨 있습니다.'); } },
     { k: ['새로고침', '다시불러와', '최신으로'], run: () => { reply('새로 불러옵니다.'); setTimeout(() => location.reload(), 500); } },
-    { k: ['확대', '크게', '가까이'], run: () => { const A = areaBox(); zoomAt(A.cx, A.cy, cam.s * 1.35); reply('확대했습니다.', false); } },
-    { k: ['축소', '작게', '멀리'], run: () => { const A = areaBox(); zoomAt(A.cx, A.cy, cam.s / 1.35); reply('축소했습니다.', false); } },
     { k: ['몇시', '지금시간'], run: () => { const n = new Date(); reply(`지금은 ${n.getHours()}시 ${n.getMinutes()}분입니다.`); } },
     { k: ['소리꺼', '조용히', '음소거'], run: () => { setVoice(false); reply('소리를 껐습니다.', false); } },
     { k: ['소리켜', '말해줘'], run: () => { setVoice(true); reply('소리를 켰습니다.'); } },
@@ -893,7 +746,7 @@
     brief: ['브리핑', '요약', '오늘', '알림', '아침', '소식'],
   };
   const VIEW_TO_PANEL = { today: 'brief', alerts: 'brief', schedule: 'schedule', tasks: 'tasks', production: 'production', equipment: 'equipment', 'sf-stats': 'channel', 'sf-dash': 'channel', study: 'study', ideas: 'ideas', memos: 'ideas' };
-  const STOP = new Set(['전체', '대시보드', '홈', '오늘한눈에']);
+  const STOP = new Set(['전체', '대시보드', '홈', '221b', '오늘한눈에']);
   function viewIndex() {
     const out = [];
     for (const v of api.views()) {
@@ -919,35 +772,25 @@
     for (const a of list) {
       const r = interpret(a); if (!r) continue;
       if (r.cmd) { r.cmd.run(); return; }
-      if (r.panel) { const p = panels.get(r.panel); summon(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
+      if (r.panel) { const p = panels.get(r.panel); focusPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
     }
     reply(`“${list[0] || ''}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice);
   }
   function openHelp() {
-    const key = 'doc:help';
-    let p = panels.get(key);
     const ex = (t) => h('button', { class: 'ops-ex-chip', type: 'button', onclick: (e) => { e.stopPropagation(); caption(t, ''); runCommand([t], false); } }, t);
     const content = h('div', { class: 'ops-help' },
-      h('h3', null, '판 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
+      h('h3', null, '서류 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
       h('h3', null, '목록 화면의 메뉴도 이름으로'), h('p', null, ex('회사 일정'), ex('주소록'), ex('회의 요약'), ex('돈 기록'), ex('지운 것 기록'), ex('연결 현황')),
-      h('h3', null, '화면 다루기'), h('p', null, ex('첫 화면'), ex('전체 보기'), ex('다 닫아'), ex('다 불러'), ex('확대'), ex('축소'), ex('잠금 풀어'), ex('목록 화면'), ex('새로고침'), ex('소리 꺼')),
+      h('h3', null, '화면 다루기'), h('p', null, ex('221B'), ex('다 닫아'), ex('잠금 풀어'), ex('목록 화면'), ex('새로고침'), ex('소리 꺼')),
       h('h3', null, '손가락·마우스'),
       h('ul', null,
-        h('li', null, '빈 곳 끌기: 지도 옮기기 · 두 손가락 벌리기(트랙패드 꼬집기, 마우스 휠): 확대·축소'),
-        h('li', null, '판 누르기: 가까이 보기 · 판 끌기: 옮기기 · 판을 세게 밀어 던지기: 치우기'),
-        h('li', null, '빈 곳 두 번 누르기: 전체 보기 · 가운데 원 누르기: 듣기 시작'),
-        h('li', null, '첫 화면(시계와 원만 보임): 원 누르기 · 빈 곳 밀기 · 두 번 누르기 · 휠로 작전실 열기 / 위 왼쪽 “◯ 첫 화면” 또는 “첫 화면”이라고 말하면 돌아감'),
-        h('li', null, '키보드: 스페이스 = 듣기, / = 글자 명령, Esc = 전체 보기, Home = 첫 화면, +/− = 확대·축소')),
+        h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
+        h('li', null, '서류에 마우스 올리기: 또렷하게 · 서류 누르기: 앞으로 가져와 크게 보기 · 바깥 누르기: 제자리로'),
+        h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
+        h('li', null, '키보드: 스페이스 = 듣기, Esc = 닫기, Home = 221B')),
       h('p', { class: 'ops-note' }, '음성 인식은 브라우저 기능입니다. 크롬에서는 소리가 구글 서버에서 글자로 바뀝니다.'));
-    if (!p) {
-      p = makePanel({ id: key, en: 'HANDBOOK', ko: '쓸 수 있는 말', w: layoutMode === 'tall' ? 380 : 520, doc: true, viewId: 'today', path: '' });
-      p.el.querySelector('.ops-pf').remove();
-      p.x = p.hx = cam.x; p.y = p.hy = cam.y; p.userMoved = true;
-      links.push(makeLink(core, p, false));
-    } else if (p.gone) recall(p);
-    p.body.replaceChildren(content);
-    measure(p); summon(p);
+    showDoc('HANDBOOK', '쓸 수 있는 말', '', content, 'help');
   }
   function setVoice(on) { voiceOn = on; store.set('watson.voice', on ? '1' : '0'); voiceBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); voiceBtn.textContent = on ? '소리 켬' : '소리 끔'; if (!on) try { speechSynthesis.cancel(); } catch { /* 없음 */ } }
 
@@ -955,130 +798,145 @@
   function build() {
     if (built) return; built = true;
     injectStyle();
-    root = h('div', { id: 'ops', class: 'ops intro', hidden: true, role: 'region', 'aria-label': '작전실 — 데이터 맵' });
-    fog = h('canvas', { class: 'ops-fog', 'aria-hidden': 'true' }); ctx = fog.getContext('2d');
-    stage = h('div', { class: 'ops-stage' });
-    world = h('div', { class: 'ops-world' });
-    linksSvg = S('svg', { class: 'ops-links', 'aria-hidden': 'true' });
-    world.append(linksSvg);
-    stage.append(world);
-    buildCore();
+    root = h('div', { id: 'ops', class: 'ops', hidden: true, role: 'region', 'aria-label': '작전실 — 221B' });
+    staff = buildStaff();
+    desk = h('div', { class: 'ops-desk' });
+    smoke = h('canvas', { class: 'ops-smoke', 'aria-hidden': 'true' }); sctx = smoke.getContext('2d');
+    const vignette = h('div', { class: 'ops-vignette', 'aria-hidden': 'true' });
+    veil = h('div', { class: 'ops-veil', 'aria-hidden': 'true' });
+    veil.addEventListener('click', () => { closeDoc(true); unfocus(); });
+    root.append(staff, desk, smoke, vignette, buildCore(), veil);
     for (const d of DEFS) makePanel(d);
-    for (const d of DEFS) links.push(makeLink(core, panels.get(d.id), false));
-    for (const [a, b] of CROSS) links.push(makeLink(panels.get(a), panels.get(b), true));
 
     updEl = h('span', { class: 'ops-upd' }, '최근 업데이트 —');
     exEl = h('span', { class: 'ops-tag ex', hidden: true }, '시험판 · 예시 데이터');
     lockBtn = h('button', { class: 'ops-btn', type: 'button', hidden: true, onclick: () => { if (api.unlocked()) { api.relock(); reply('다시 잠갔습니다.', false); } else api.toggleUnlock(); } }, '잠금 풀기');
     voiceBtn = h('button', { class: 'ops-btn', type: 'button', 'aria-pressed': voiceOn ? 'true' : 'false', title: '왓슨이 대답을 소리로 읽을지', onclick: () => setVoice(!voiceOn) }, voiceOn ? '소리 켬' : '소리 끔');
     outBtn = h('button', { class: 'ops-btn', type: 'button', hidden: true, onclick: () => api.logout() }, '나가기');
-    homeBtn = h('button', { class: 'ops-btn', type: 'button', title: '첫 화면 — 시계와 왓슨 원만 보기 (Home 키)', onclick: () => setIntro(true) }, '◯ 첫 화면');
-    // 위쪽: 가운데 큰 시계, 왼쪽·오른쪽에 버튼. 첫 화면에서는 버튼이 숨고 시계만 남음
+    homeBtn = h('button', { class: 'ops-btn b221', type: 'button', title: '221B — 처음 모습으로 (Home 키)', onclick: () => reset() }, '221B');
     topHud = h('header', { class: 'ops-top' },
       h('div', { class: 'ops-side l' }, homeBtn, lockBtn, exEl),
       buildClock(),
       h('div', { class: 'ops-side r' }, updEl, voiceBtn,
         h('a', { class: 'ops-btn', href: '#today', title: '메뉴가 있는 기존 화면 (마이크를 쓸 수 없을 때)' }, '목록 화면'), outBtn));
     capHeard = h('span', { class: 'heard' }); capSaid = h('span', { class: 'said' });
-    micBtn = h('button', { class: 'ops-mic', type: 'button', 'aria-pressed': 'false', title: '누르고 말씀하세요 (스페이스)', onclick: micToggle },
-      S('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, S('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }), S('path', { d: 'M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7' })),
-      h('span', { class: 'lab' }, '말하기'));
-    cmdInput = h('input', { type: 'text', placeholder: '글로 명령 (예: 오늘 일정, 회사 일정, 도움말)', 'aria-label': '글로 명령하기', autocomplete: 'off', enterkeyhint: 'go', maxlength: 80 });
-    const form = h('form', { class: 'ops-cmd', onsubmit: (e) => { e.preventDefault(); const v = cmdInput.value.trim(); if (!v) return; cmdInput.value = ''; caption(v, ''); runCommand([v], false); cmdInput.blur(); } },
-      cmdInput, h('button', { type: 'submit', 'aria-label': '명령 실행' }, '↵'));
-    botHud = h('footer', { class: 'ops-bottom' },
-      h('p', { class: 'ops-cap', 'aria-live': 'polite' }, capHeard, capSaid),
-      h('div', { class: 'ops-ctl' }, h('button', { class: 'ops-help-btn', type: 'button', 'aria-label': '도움말', title: '쓸 수 있는 말', onclick: () => openHelp() }, '?'), micBtn, form));
-    dock = h('div', { class: 'ops-dock', 'aria-label': '치운 판' });
-    root.append(fog, stage, topHud, dock, botHud);
+    capEl = h('p', { class: 'ops-cap', 'aria-live': 'polite' }, capHeard, capSaid);
+    root.append(topHud, capEl, buildDoc());
     document.body.append(root);
-    if (!SR) micBtn.classList.add('off');
+    initSmoke();
 
-    stage.addEventListener('pointerdown', onDown);
-    stage.addEventListener('pointermove', onMove);
-    stage.addEventListener('pointerup', onUp);
-    stage.addEventListener('pointercancel', onUp);
-    stage.addEventListener('lostpointercapture', (e) => { if (pts.has(e.pointerId)) onUp(e); });
-    stage.addEventListener('wheel', onWheel, { passive: false });
-    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) root.addEventListener(t, onGesture, { passive: false });
     document.addEventListener('keydown', onKey);
     let rt = 0;
-    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!visible) return; resizeCanvas(); const changed = layout(false); if (changed || !hotId) fit(false); else { const p = panels.get(hotId); if (p) focusOn(p, false); } kick(); }, 120); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; lastT = 0; stopMic(); } else kick(); });
-    if (window.speechSynthesis) try { speechSynthesis.getVoices(); } catch { /* 없음 */ }
-    // 움직임 줄이기 설정이면 장면을 계속 그리지 않으므로, 시계는 따로 챙김
-    setInterval(() => { if (!visible) return; const n = new Date(); if (n.getMinutes() !== clockMin) { clockMin = n.getMinutes(); paintClock(n); } }, 5000);
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (visible) layout(); }, 120); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stopSmoke(); stopMic(); } else if (visible) startSmoke(); });
+    if (RM.addEventListener) RM.addEventListener('change', () => { if (!visible) return; stopSmoke(); startSmoke(); });
+    if (window.speechSynthesis) {
+      try { pickVoice(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', pickVoice) : (speechSynthesis.onvoiceschanged = pickVoice); } catch { /* 없음 */ }
+    }
+    setInterval(() => { if (visible) paintClock(new Date()); }, 5000);
   }
 
   // ---------- 바깥 창구 ----------
   function refresh() {
     if (!built || !api) return;
     const d = api.data();
-    for (const p of panels.values()) if (!p.doc) fill(p);
-    for (const p of panels.values()) if (p.doc && p.id !== 'doc:help' && !p.gone) { const v = api.renderView(p.def.viewId); if (v) p.body.replaceChildren(h('div', { class: 'ops-doc' }, v.el)); }
+    for (const p of panels.values()) fill(p);
+    if (docView && docView !== 'help' && !docEl.hidden) { const v = api.renderView(docView); if (v) docBody.replaceChildren(h('div', { class: 'ops-doc' }, v.el)); }
     exEl.hidden = !(d && d.meta && d.meta.example);
     lockBtn.hidden = !api.hasLock(); lockBtn.textContent = api.unlocked() ? '다시 잠그기' : '잠금 풀기';
     outBtn.hidden = !api.canLogout();
     const t = api.loadedAt && api.loadedAt();
     if (t) updEl.textContent = `최근 업데이트 ${p2(t.getHours())}:${p2(t.getMinutes())}`;
-    if (visible) {
-      const changed = layout(false);
-      if (d && (!firstFit || changed)) { firstFit = true; fit(false); }
-      for (const p of panels.values()) if (p.doc && !p.gone) measure(p);
-      kick();
-    }
-    seenData = d;
+    if (visible) layout();
   }
   function show(a) {
     if (a) api = a;
     build();
     visible = true; root.hidden = false;
-    resizeCanvas();
-    setIntro(true, false); // 열 때마다 첫 화면(시계 + watson 원)부터
+    paintClock(new Date());
     refresh();
-    if (!capSaid.textContent) caption('', !SR ? '이 브라우저는 음성 인식을 지원하지 않습니다. 아래 칸에 글로 적거나 판을 눌러 보세요.'
-      : window.innerWidth < 560 ? '가운데 원을 누르고 “오늘 일정”처럼 말씀하세요.' : '가운데 원이나 말하기 버튼을 누르고 말씀하세요. 예: “오늘 일정”, “생산 현황”');
-    if (api && api.data() && !firstFit) { firstFit = true; layout(true); }
-    clockMin = -1; fit(false);
-    kick();
+    layout();
+    startSmoke();
   }
   function hide() {
     if (!built) return;
-    visible = false; root.hidden = true; stopMic();
+    visible = false; root.hidden = true; stopMic(); stopSmoke();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
-    cancelAnimationFrame(raf); raf = 0; lastT = 0;
   }
   function update(a) { api = a; if (built) refresh(); }
-  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null) };
+  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _state: () => ({ listening, focusId, docView, tall, core: coreBox }) };
 
   // ---------- 모양 ----------
   function injectStyle() {
     const css = `
-#ops{--ink:#0E1116;--ink2:#141920;--brass:#C9A227;--brass2:#E0BE57;--brass-d:rgba(201,162,39,.36);--brass-f:rgba(201,162,39,.15);--parch:#E8DCC0;--parch2:#BDB297;--parch3:#8C836F;--ox:#7A1F2B;--ox2:#D06470;--verd:#6E8B74;--verd2:#98BBA0;--fogc:#5C6670;
-position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-gradient(ellipse 90% 70% at 50% 38%,#161C25 0%,#0E1116 52%,#07090C 100%);color:var(--parch);font-family:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.01em;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color-scheme:dark}
+#ops{--ink:#0E1116;--brass:#C9A227;--brass2:#E0BE57;--brass-d:rgba(201,162,39,.36);--parch:#E8DCC0;--parch2:#BDB297;--parch3:#8C836F;--ox:#7A1F2B;--ox2:#D06470;--verd:#6E8B74;--verd2:#98BBA0;
+position:fixed;inset:0;z-index:50;overflow:hidden;color:var(--parch);font-family:Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.01em;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color-scheme:dark;
+background:radial-gradient(ellipse 50% 65% at 16% 72%,rgba(96,64,32,.42),rgba(96,64,32,0) 70%),radial-gradient(ellipse 45% 60% at 86% 62%,rgba(201,162,39,.09),rgba(201,162,39,0) 70%),radial-gradient(ellipse 90% 70% at 50% 40%,#171D26 0%,#0E1116 55%,#06080B 100%) #0B0E13}
 #ops[hidden]{display:none}
-#ops .serif{font-family:"Noto Serif KR","Apple SD Gothic Neo",serif}
-#ops .num{font-family:"Cormorant Garamond","Noto Serif KR",Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+#ops .num{font-variant-numeric:lining-nums tabular-nums}
 #ops :focus-visible{outline:2px solid var(--brass2);outline-offset:3px}
-.ops-fog{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ops-stage{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden}
-.ops-stage.grabbing{cursor:grabbing}
-.ops-world{position:absolute;left:0;top:0;transform-origin:0 0}
-.ops-links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
-.ops-links path{fill:none;stroke:var(--brass);stroke-opacity:.32;stroke-width:1.4;stroke-dasharray:2 7;animation:opsFlow 2.6s linear infinite}
-.ops-links path.x{stroke-opacity:.16;stroke-dasharray:1 10;stroke-width:1.1}
-.ops-links path.hot{stroke-opacity:.9;stroke-width:2.2;stroke-dasharray:7 6;animation-duration:.8s}
-.ops-links circle{fill:var(--brass2);opacity:.8}
-.ops-links circle.hot{fill:#FFF1C9;opacity:1}
-@keyframes opsFlow{to{stroke-dashoffset:-18}}
 @keyframes opsSpin{to{transform:rotate(360deg)}}
 @keyframes opsPulse{0%{opacity:.7;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
-@keyframes opsArrive{0%{opacity:0;filter:brightness(2.2) blur(3px)}100%{opacity:1;filter:none}}
 @keyframes opsBreath{0%,100%{opacity:.5}50%{opacity:1}}
-/* 첫 화면: 판·연결선·버튼·아래 칸을 완전히 숨김 (지워지는 것은 없음, 원을 누르면 다시 보임) */
-.ops-links,.ops-bottom,.ops-dock,.ops-side{transition:opacity .7s ease .15s,visibility 0s}
-#ops.intro .ops-panel,#ops.intro .ops-links,#ops.intro .ops-bottom,#ops.intro .ops-dock,#ops.intro .ops-side{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .3s,visibility 0s linear .3s}
-.ops-core{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:radial-gradient(circle,rgba(201,162,39,.16) 0,rgba(16,20,27,.9) 52%,rgba(14,17,22,.55) 64%,rgba(14,17,22,0) 72%)}
+/* 오른쪽 배경: 일하는 직원들 (흐림) */
+.ops-staff{position:absolute;z-index:1;pointer-events:none;filter:blur(3px) brightness(.85) saturate(.85)}
+.ops-staff{-webkit-mask-image:radial-gradient(ellipse 78% 92% at 62% 62%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 78% 92% at 62% 62%,#000 55%,transparent 100%)}
+#ops.tall .ops-staff{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 30%);mask-image:linear-gradient(180deg,transparent 0,#000 30%)}
+.ops-staff svg{display:block;width:100%;height:100%}
+#ops.tall .ops-staff{filter:blur(2.5px) brightness(.6) saturate(.7);opacity:.8}
+.ops-staff .st-hl,.ops-staff .st-hr,.ops-staff .st-write,.ops-staff .st-fig,.ops-staff .st-steam,.ops-staff .st-sheet,.ops-staff .st-leg,.ops-staff .st-txt{transform-box:fill-box}
+.st-hl,.st-hr{animation:stTap .34s linear infinite}
+.st-write{animation:stWrite 1.2s ease-in-out infinite}
+.st-fig.nod{transform-origin:50% 100%;animation:stNod 6s ease-in-out infinite}
+.st-scr{animation:stScr 2.8s linear infinite}
+.st-txt{transform-origin:0 50%;animation:stTxt 1.8s steps(4,end) infinite}
+.st-steam{opacity:0;animation:stSteam 3.4s linear infinite}
+.st-sheet{animation:stSheet 7s steps(7,end) infinite}
+.st-glow,.st-bulb{animation:stGlow 5s ease-in-out infinite}
+.st-gas{animation:stGlow 3.7s ease-in-out infinite}
+.st-courier{animation:stWalk 28s linear infinite}
+.st-leg{transform-origin:50% 0;animation:stLeg .7s ease-in-out infinite alternate}
+.st-leg.b{animation-direction:alternate-reverse}
+.st-lab{fill:#C9A227;font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.12em;opacity:.85}
+@keyframes stTap{0%,49%{transform:translateY(0)}50%,100%{transform:translateY(-3px)}}
+@keyframes stWrite{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
+@keyframes stNod{0%,100%{transform:rotate(0)}50%{transform:rotate(2.5deg)}}
+@keyframes stScr{0%,44%,56%,100%{opacity:.5}48%{opacity:.95}52%{opacity:.62}}
+@keyframes stTxt{0%{transform:scaleX(.2)}100%{transform:scaleX(1)}}
+@keyframes stSteam{0%{opacity:0;transform:translateY(0)}25%{opacity:.7}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes stSheet{0%{transform:translateY(0)}100%{transform:translateY(-7px)}}
+@keyframes stGlow{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes stWalk{0%{transform:translateX(-120px)}100%{transform:translateX(1120px)}}
+@keyframes stLeg{0%{transform:rotate(-14deg)}100%{transform:rotate(14deg)}}
+/* 왼쪽 배경: 책상 위 서류 (흐림 → 올리거나 누르면 또렷하게) */
+.ops-desk{position:absolute;inset:0;pointer-events:none}
+.ops-panel{box-sizing:border-box;color:var(--parch)}
+.ops-panel.paper,.ops-panel.doc{--parch:#2b2217;--parch2:#4a3e2e;--parch3:#6f6250;--brass:#8a6512;--brass2:#9c7414;--brass-d:rgba(138,101,18,.4);--ox2:#9b2c3a;--verd2:#3f6e4b;
+padding:18px 20px 14px;border:1px solid rgba(90,70,40,.35);border-radius:2px;color:var(--parch);text-shadow:none;
+background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),radial-gradient(circle at 86% 92%,rgba(120,88,40,.2),rgba(120,88,40,0) 46%),linear-gradient(176deg,#f0e7d0 0%,#e6d9bb 60%,#dccdab 100%);
+box-shadow:0 2px 3px rgba(0,0,0,.35),0 16px 34px rgba(0,0,0,.55)}
+.ops-panel.paper{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;transform:translate(var(--x,0),var(--y,0)) translate(-50%,-50%) rotate(var(--r,0deg)) scale(var(--s,.6));filter:blur(var(--blur,4.5px)) brightness(var(--dim,.62)) saturate(.75);transition:transform .55s cubic-bezier(.2,.75,.2,1),filter .35s,box-shadow .35s}
+#ops.tall .ops-panel.paper{--blur:3.5px;--dim:.48}
+.ops-panel.paper:nth-child(3n){background:radial-gradient(circle at 78% 20%,rgba(120,88,40,0) 19px,rgba(120,88,40,.22) 20px,rgba(120,88,40,.1) 23px,rgba(120,88,40,0) 24px),radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),linear-gradient(176deg,#efe4c8 0%,#e3d4b1 60%,#d8c7a2 100%)}
+@media (hover:hover){
+.ops-panel.paper:not(.focus):hover{filter:none;transform:translate(var(--hx,var(--x,0)),var(--hy,var(--y,0))) translate(-50%,-50%) rotate(0deg) scale(calc(var(--s,.6) * 1.3));z-index:45!important;box-shadow:0 4px 6px rgba(0,0,0,.4),0 28px 60px rgba(0,0,0,.7)}
+}
+.ops-panel.paper:not(.focus):focus-visible{filter:none;transform:translate(var(--hx,var(--x,0)),var(--hy,var(--y,0))) translate(-50%,-50%) rotate(0deg) scale(calc(var(--s,.6) * 1.3));z-index:45!important}
+.ops-panel.paper.focus{filter:none;cursor:default;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) rotate(0deg) scale(var(--fs,1));z-index:60!important;box-shadow:0 4px 8px rgba(0,0,0,.45),0 40px 90px rgba(0,0,0,.8);-webkit-user-select:text;user-select:text}
+.ops-panel.paper .ops-x{display:none}
+.ops-panel.paper.focus .ops-x{display:block}
+/* 핀 · 클립 · 테이프 */
+.ops-panel.paper::after{content:none;position:absolute;pointer-events:none}
+.ops-panel.paper.pin::after{content:"";top:-9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#f08a90 0,#a3232f 45%,#4b0f16 100%);box-shadow:0 4px 5px rgba(0,0,0,.5)}
+.ops-panel.paper.clip::after{content:"";top:-16px;left:30px;width:14px;height:46px;border:3px solid #b9b3a3;border-radius:9px;box-shadow:inset 0 0 0 3px transparent,1px 2px 2px rgba(0,0,0,.35)}
+.ops-panel.paper.tape::after{content:"";top:-13px;left:50%;width:120px;height:28px;margin-left:-60px;transform:rotate(-4deg);background:rgba(236,226,192,.62);border-left:1px dashed rgba(120,100,60,.35);border-right:1px dashed rgba(120,100,60,.35);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+/* 연기 · 가장자리 어둡게 · 가리개 */
+.ops-smoke{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:20;pointer-events:none}
+.ops-vignette{position:absolute;inset:0;z-index:21;pointer-events:none;background:radial-gradient(ellipse 75% 80% at 50% 55%,rgba(5,6,9,0) 40%,rgba(5,6,9,.6) 100%)}
+.ops-veil{position:absolute;inset:0;z-index:55;background:rgba(5,6,9,.55);opacity:0;pointer-events:none;transition:opacity .35s}
+.ops-veil.on{opacity:1;pointer-events:auto}
+/* 가운데 왓슨 (또렷함) */
+.ops-core{position:absolute;left:0;top:0;width:300px;height:300px;z-index:30;transform-origin:50% 50%;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:radial-gradient(circle,rgba(201,162,39,.14) 0,rgba(14,17,23,.94) 50%,rgba(12,14,19,.72) 62%,rgba(12,14,19,0) 71%)}
 .ops-core::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,.05) 28%,rgba(201,162,39,.13) 46%,rgba(201,162,39,.05) 58%,rgba(201,162,39,0) 70%);pointer-events:none;animation:opsBreath 7s ease-in-out infinite}
 #ops.listening .ops-core::before{background:radial-gradient(circle,rgba(208,100,112,.08) 28%,rgba(208,100,112,.22) 46%,rgba(208,100,112,.08) 58%,rgba(208,100,112,0) 70%)}
 .ops-core>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -1087,7 +945,7 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .ops-core .r3{animation:opsSpin 18s linear infinite}
 .c-line{fill:none;stroke:var(--brass);stroke-opacity:.55;stroke-width:1.2}
 .c-line.faint{stroke-opacity:.22}
-.c-ring-text{fill:var(--brass);font-family:"Cormorant Garamond",serif;font-size:12.5px;font-weight:700;letter-spacing:3.2px;opacity:.85}
+.c-ring-text{fill:var(--brass);font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:3.2px;opacity:.85}
 .c-tick{stroke:var(--brass);stroke-opacity:.35;stroke-width:1}
 .c-tick.big{stroke-opacity:.8;stroke-width:1.6}
 .c-arc{fill:none;stroke:var(--brass2);stroke-width:2.2;stroke-opacity:.7}
@@ -1096,27 +954,17 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 #ops.listening .c-arc{stroke:var(--ox2);stroke-opacity:1}
 #ops.listening .ops-core .r3{animation-duration:3s}
 .core-in{position:relative;text-align:center;pointer-events:none}
-.core-word{font-family:"Cormorant Garamond","Noto Serif KR",Georgia,serif;font-size:60px;font-weight:600;line-height:1;letter-spacing:.12em;padding-left:.12em;color:var(--parch);text-shadow:0 0 26px rgba(224,190,87,.45),0 0 2px rgba(0,0,0,.9)}
+.core-word{font-family:inherit;font-size:60px;font-weight:600;line-height:1;letter-spacing:.12em;padding-left:.12em;color:var(--parch);text-shadow:0 0 26px rgba(224,190,87,.45),0 0 2px rgba(0,0,0,.9)}
 .core-state{margin-top:12px;font-size:11.5px;font-weight:600;color:var(--brass);letter-spacing:.08em;opacity:.85}
 #ops.listening .core-state{color:var(--ox2)}
-/* 판: 테두리·상자 없이 떠 있는 글자. 읽기 쉽게 글자 그림자와 가장자리가 없는 어두운 번짐만 둠 */
-.ops-panel{position:absolute;left:0;top:0;z-index:1;isolation:isolate;box-sizing:border-box;padding:13px 16px 10px;color:var(--parch);background:none;border:0;box-shadow:none;text-shadow:0 1px 2px rgba(5,6,9,.95),0 0 14px rgba(5,6,9,.9);transition:opacity .6s ease .1s,filter .4s,visibility 0s;cursor:grab}
-.ops-panel::before{content:"";position:absolute;inset:-46px -60px;z-index:-1;background:radial-gradient(farthest-side,rgba(8,10,14,.62) 0,rgba(8,10,14,.55) 58%,rgba(8,10,14,.28) 82%,rgba(8,10,14,0) 100%);pointer-events:none;transition:opacity .4s}
-.ops-panel.dim{opacity:.13;filter:saturate(.4)}
-.ops-panel.hot::before{background:radial-gradient(farthest-side,rgba(8,10,14,.74) 0,rgba(8,10,14,.66) 60%,rgba(8,10,14,.32) 84%,rgba(8,10,14,0) 100%)}
-.ops-panel.hot .ops-ph h2,.ops-panel:focus-visible .ops-ph h2{color:#FFF3CF;text-shadow:0 0 18px rgba(224,190,87,.6),0 1px 2px rgba(5,6,9,.95)}
-#ops .ops-panel:focus-visible{outline:none}
-.ops-panel.tossing{opacity:0;filter:blur(2px);transition:opacity .45s,filter .45s}
-.ops-panel.arrive{animation:opsArrive .55s ease-out}
-.ops-panel[hidden]{display:none}
 .ops-ph{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 14px}
-.ops-en{font-family:"Cormorant Garamond",serif;font-weight:700;font-size:12.5px;letter-spacing:.24em;color:var(--brass)}
-.ops-ph h2{margin:0;font-family:"Noto Serif KR",serif;font-size:21px;font-weight:700;color:var(--parch);transition:color .4s,text-shadow .4s}
+.ops-en{font-family:inherit;font-weight:700;font-size:12.5px;letter-spacing:.24em;color:var(--brass)}
+.ops-ph h2{margin:0;font-family:inherit;font-size:21px;font-weight:700;color:var(--parch);transition:color .4s,text-shadow .4s}
 .ops-x{margin-left:auto;align-self:center;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--parch3);font-size:19px;line-height:1;cursor:pointer}
 .ops-x:hover{color:var(--parch);text-shadow:0 0 12px rgba(224,190,87,.6)}
 .ops-pf{display:flex;align-items:center;gap:8px;margin-top:14px}
 .ops-path{font-size:11px;color:var(--parch3);margin-right:auto}
-.ops-more{margin-left:auto;min-height:30px;padding:0 4px;border:0;background:none;color:var(--brass);font:600 12px/1 "Noto Sans KR",sans-serif;cursor:pointer}
+.ops-more{margin-left:auto;min-height:30px;padding:0 4px;border:0;background:none;color:var(--brass);font:600 12px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}
 .ops-more:hover{color:var(--brass2);text-decoration:underline}
 .ops-center{display:flex;justify-content:center}
 .ops-split{display:flex;align-items:center;gap:16px}
@@ -1130,7 +978,7 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .d-tick{stroke:var(--brass);stroke-opacity:.55;stroke-width:1}
 .d-tick.fine{stroke-opacity:.25}
 .d-tick.big{stroke-opacity:1;stroke-width:1.8}
-.d-lab{fill:var(--parch3);font-family:"Cormorant Garamond",serif;font-size:12px;font-weight:700}
+.d-lab{fill:var(--parch3);font-family:inherit;font-size:12px;font-weight:700}
 .d-ev{fill:none;stroke-width:9;stroke-linecap:butt;cursor:help}
 .d-ev.co{stroke:var(--brass)}
 .d-ev.me{stroke:var(--verd2)}
@@ -1138,7 +986,7 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .d-allday{fill:none;stroke:var(--verd2);stroke-width:2;stroke-dasharray:3 3}
 .d-hand{stroke:var(--ox2);stroke-width:2;stroke-linecap:round}
 .d-pin{fill:var(--ox2)}
-.d-num{fill:var(--parch);font-family:"Cormorant Garamond",serif;font-size:38px;font-weight:600}
+.d-num{fill:var(--parch);font-family:inherit;font-size:38px;font-weight:600}
 .d-cap{fill:var(--parch2);font-size:10.5px}
 .r-ring{fill:none;stroke:var(--brass);stroke-opacity:.3;stroke-width:1}
 .r-lab{fill:var(--parch3);font-size:9px}
@@ -1158,18 +1006,18 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .ops-note{margin:8px 0 0;font-size:12.5px;color:var(--parch3)}
 .ops-date{margin:0 0 6px;font-size:14px;color:var(--parch2)}
 .ops-brief{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.45}
-.ops-brief li::marker{color:var(--brass);font-family:"Cormorant Garamond",serif;font-weight:700}
+.ops-brief li::marker{color:var(--brass);font-family:inherit;font-weight:700}
 .ops-sub{display:flex;align-items:baseline;gap:8px;margin:12px 0 0;font-size:13px}
-.ops-sub b{font-family:"Noto Serif KR",serif;font-weight:700}
+.ops-sub b{font-family:inherit;font-weight:700}
 .ops-count{margin-left:auto;font-size:16px;font-weight:700;color:var(--brass)}
 .ops-tag{display:inline-flex;align-items:center;padding:0;min-height:19px;border:0;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--brass2);white-space:nowrap;flex:none}
 .ops-tag::before{content:"◆";margin-right:4px;font-size:7px;opacity:.8}
 .ops-tag.ex{color:var(--ox2)}
-.ops-lock{display:inline-flex;align-items:center;min-height:22px;padding:0;border:0;background:none;color:var(--brass);font:600 11.5px/1 "Noto Sans KR",sans-serif;text-decoration:underline dotted;text-underline-offset:3px;text-shadow:inherit;cursor:pointer}
+.ops-lock{display:inline-flex;align-items:center;min-height:22px;padding:0;border:0;background:none;color:var(--brass);font:600 11.5px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-decoration:underline dotted;text-underline-offset:3px;text-shadow:inherit;cursor:pointer}
 .ops-row{display:flex;align-items:center;gap:14px}
 .ops-grow{flex:1;min-width:0}
 .ops-big{font-size:52px;font-weight:600;line-height:1;color:var(--parch)}
-.ops-big small{margin-left:4px;font-family:"Noto Sans KR",sans-serif;font-size:13px;font-weight:500;color:var(--parch2)}
+.ops-big small{margin-left:4px;font-family:inherit;font-size:13px;font-weight:500;color:var(--parch2)}
 .ops-cap2{margin-top:4px;font-size:11.5px;color:var(--parch3)}
 .ops-gauge{flex:none;overflow:visible}
 .g-bg{fill:none;stroke:var(--brass);stroke-opacity:.14;stroke-width:7}
@@ -1177,13 +1025,13 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .ops-gauge.under .g-fg{stroke:var(--ox2)}
 .g-tick{stroke:var(--brass);stroke-opacity:.35;stroke-width:.8}
 .g-tgt{stroke:var(--parch);stroke-width:1.6}
-.g-num{fill:var(--parch);font-family:"Cormorant Garamond",serif;font-size:19px;font-weight:700}
+.g-num{fill:var(--parch);font-family:inherit;font-size:19px;font-weight:700}
 .g-sub{fill:var(--parch3);font-size:9px}
 .ops-cols,.ops-spark{display:block;width:100%;height:auto;margin-top:10px;overflow:visible}
 .c-bar{fill:var(--brass);fill-opacity:.32;cursor:help}
 .c-now{fill:var(--brass);cursor:help}
 .c-tgt{stroke:var(--parch);stroke-opacity:.5;stroke-dasharray:3 3}
-.c-lab{fill:var(--parch3);font-family:"Cormorant Garamond",serif;font-size:11px;font-weight:700}
+.c-lab{fill:var(--parch3);font-family:inherit;font-size:11px;font-weight:700}
 .s-area{fill:var(--brass);fill-opacity:.1}
 .s-line{fill:none;stroke:var(--brass);stroke-width:1.8}
 .s-dot{fill:var(--brass);cursor:help}
@@ -1214,11 +1062,7 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .k-node.co circle{fill:var(--brass)}
 .k-node.c circle{fill:var(--brass2);stroke:#fff3cf;stroke-width:1}
 .k-node text{fill:var(--parch2);font-size:10px}
-.k-node.c text{fill:var(--parch);font-family:"Noto Serif KR",serif;font-size:11.5px;font-weight:700}
-.ops-panel.doc{cursor:default}
-.ops-panel.doc .ops-ph{cursor:grab}
-.ops-scroll{max-height:560px;overflow:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--brass-d) transparent}
-.ops-doc{--bg:transparent;--surface:transparent;--card:transparent;--line:transparent;--line-strong:transparent;--text:#E8DCC0;--muted:#BDB297;--faint:#8C836F;--accent:#C9A227;--accent-soft:rgba(201,162,39,.12);--accent-line:transparent;--on-accent:#0E1116;--navy:#E8DCC0;--on-navy:#0E1116;--warn:#E07A85;--warn-soft:rgba(122,31,43,.4);--ok:#98BBA0;--ok-soft:rgba(110,139,116,.2);--item:transparent;--shadow:none;color:var(--text);font-size:14px}
+.k-node.c text{fill:var(--parch);font-family:inherit;font-size:11.5px;font-weight:700}
 .ops-doc ul.list>li,.ops-doc .slot,.ops-doc .kpi,.ops-doc .viz-box,.ops-doc .viz-g{border:0;padding-left:0;padding-right:0}
 .ops-doc ul.list{gap:12px}
 .ops-doc table th,.ops-doc table td{border:0!important;padding:6px 10px 6px 0}
@@ -1230,63 +1074,56 @@ position:fixed;inset:0;z-index:50;overflow:hidden;background:#0B0E13 radial-grad
 .ops-doc section.card{margin:0;padding:0;background:transparent;box-shadow:none}
 .ops-doc section.card>h2{display:none}
 .ops-doc .tag{background:transparent}
-.ops-doc .card h3{font-family:"Noto Serif KR",serif}
-.ops-help h3{margin:12px 0 6px;font-family:"Noto Serif KR",serif;font-size:14px;color:var(--brass)}
+.ops-doc .card h3{font-family:inherit}
+.ops-help h3{margin:12px 0 6px;font-family:inherit;font-size:14px;color:var(--brass)}
 .ops-help h3:first-child{margin-top:0}
 .ops-help p{margin:0;display:flex;flex-wrap:wrap;gap:6px}
 .ops-help ul{margin:0;padding-left:18px;font-size:13px;color:var(--parch2);display:grid;gap:4px}
-.ops-ex-chip{min-height:30px;padding:0 12px;border:0;border-radius:999px;background:rgba(201,162,39,.1);color:var(--parch);font:500 12.5px/1 "Noto Sans KR",sans-serif;cursor:pointer}
-.ops-ex-chip:hover{background:rgba(201,162,39,.2);color:#fff}
-.ops-top{position:absolute;left:0;right:0;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:10px;padding:12px 18px 26px;padding-top:calc(12px + env(safe-area-inset-top));background:linear-gradient(180deg,rgba(8,10,14,.88) 38%,rgba(8,10,14,0));pointer-events:none;transition:background .6s}
-#ops.intro .ops-top{background:none;padding-top:calc(30px + env(safe-area-inset-top))}
+.ops-ex-chip{min-height:30px;padding:0 12px;border:0;border-radius:999px;background:rgba(201,162,39,.1);color:var(--parch);font:500 12.5px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}
+.ops-panel[hidden],.ops-panel.doc[hidden]{display:none}
+.ops-panel.doc{position:absolute;left:50%;top:50%;z-index:62;width:min(640px,94vw);max-height:calc(100% - 40px);transform:translate(-50%,-50%);display:flex;flex-direction:column;cursor:default;-webkit-user-select:text;user-select:text;box-shadow:0 4px 8px rgba(0,0,0,.45),0 40px 90px rgba(0,0,0,.8)}
+.ops-panel.doc:focus{outline:none}
+.ops-panel.doc .ops-ph{flex:none}
+.ops-scroll{max-height:calc(100vh - 190px);overflow:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--brass-d) transparent}
+.ops-doc{--bg:transparent;--surface:transparent;--card:transparent;--line:rgba(90,70,40,.18);--line-strong:rgba(90,70,40,.3);--text:#2b2217;--muted:#4a3e2e;--faint:#6f6250;--accent:#8a6512;--accent-soft:rgba(138,101,18,.12);--accent-line:transparent;--on-accent:#f3ead6;--navy:#2b2217;--on-navy:#f3ead6;--warn:#9b2c3a;--warn-soft:rgba(155,44,58,.12);--ok:#3f6e4b;--ok-soft:rgba(63,110,75,.14);--item:transparent;--shadow:none;--viz-1:#8a6512;--viz-mute:#c9b27a;--viz-track:rgba(138,101,18,.16);--viz-grid:rgba(43,34,23,.12);--viz-axis:rgba(43,34,23,.3);color:var(--text);font-size:14px}
+.ops-panel.paper .ops-stats b{text-shadow:none}
+.ops-panel.paper .ops-x:hover,.ops-panel.doc .ops-x:hover{color:var(--parch);text-shadow:none}
+.ops-panel .ops-ex-chip{background:rgba(138,101,18,.12)}
+.ops-panel .ops-ex-chip:hover{background:rgba(138,101,18,.24);color:var(--parch)}
+.ops-lock{display:inline-flex;align-items:center;min-height:22px;padding:0;border:0;background:none;color:var(--brass);font:600 11.5px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+/* 위: 가운데 시계, 왼쪽·오른쪽 버튼 */
+.ops-top{position:absolute;left:0;right:0;top:0;z-index:58;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:10px;padding:14px 18px 0;padding-top:calc(14px + env(safe-area-inset-top));pointer-events:none}
 .ops-side{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:6px;min-width:0;pointer-events:auto}
 .ops-side.r{justify-content:flex-end}
-.ops-clock{grid-column:2;text-align:center;line-height:1;pointer-events:none;-webkit-user-select:none;user-select:none}
-.ops-time{font-size:clamp(56px,7vw,92px);font-weight:600;line-height:.92;letter-spacing:.03em;color:var(--parch);text-shadow:0 0 30px rgba(224,190,87,.38),0 0 2px rgba(0,0,0,.9);transition:font-size .6s ease}
-#ops.intro .ops-time{font-size:clamp(84px,13vw,140px)}
-.ops-date{margin-top:6px;font-size:clamp(13px,1.3vw,17px);color:var(--parch2);letter-spacing:.08em;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.ops-clock{grid-column:2;text-align:center;line-height:1;pointer-events:none}
+.ops-time{font-size:clamp(56px,7vw,96px);font-weight:700;line-height:.92;letter-spacing:.02em;color:var(--parch);text-shadow:0 0 30px rgba(224,190,87,.38),0 0 2px rgba(0,0,0,.9)}
+.ops-date{margin-top:8px;font-size:clamp(13px,1.3vw,17px);color:var(--parch2);letter-spacing:.08em;text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .ops-upd{font-size:11px;color:var(--parch3);font-variant-numeric:tabular-nums;margin-right:4px}
-.ops-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border:0;border-radius:999px;background:rgba(232,220,192,.07);color:var(--parch);font:600 12px/1 "Noto Sans KR",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.ops-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border:0;border-radius:999px;background:rgba(232,220,192,.08);color:var(--parch);font:700 12px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .ops-btn:hover{background:rgba(201,162,39,.18);color:#fff}
+.ops-btn.b221{border:1px solid rgba(201,162,39,.55);color:var(--brass2);letter-spacing:.14em}
 .ops-btn[aria-pressed="false"]{color:var(--parch3)}
 .ops-btn[hidden]{display:none}
-.ops-bottom{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px 16px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(10,12,16,.96) 45%,rgba(10,12,16,0));pointer-events:none}
-.ops-bottom>*{pointer-events:auto}
-.ops-cap{min-height:21px;max-width:min(760px,94vw);margin:0;text-align:center;font-size:13.5px;line-height:1.5;color:var(--parch2)}
-.ops-cap .heard{margin-right:8px;font-family:"Noto Serif KR",serif;font-style:italic;color:var(--parch)}
+.ops-top .ops-tag.ex{color:var(--ox2)}
+/* 아래: 들은 말 · 대답 (있을 때만) */
+.ops-cap{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));z-index:58;transform:translateX(-50%);max-width:min(760px,92vw);margin:0;padding:8px 18px;border-radius:999px;background:rgba(8,10,14,.72);text-align:center;font-size:14px;line-height:1.5;color:var(--parch2);opacity:0;pointer-events:none;transition:opacity .3s}
+.ops-cap.on{opacity:1;pointer-events:auto}
+.ops-cap .heard{margin-right:8px;font-style:italic;color:var(--parch)}
 .ops-inline{color:var(--brass)}
-.ops-ctl{display:flex;align-items:center;gap:12px;width:min(760px,100%)}
-.ops-help-btn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:rgba(232,220,192,.08);color:var(--brass);font:700 17px/1 "Cormorant Garamond",serif;cursor:pointer}
-.ops-mic{flex:none;position:relative;width:66px;height:66px;display:grid;place-items:center;border:1.5px solid var(--brass);border-radius:50%;background:radial-gradient(circle,#1c222b 0,#0E1116 70%);color:var(--brass);cursor:pointer;box-shadow:0 0 0 4px rgba(201,162,39,.1),0 0 26px rgba(201,162,39,.2)}
-.ops-mic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.ops-mic svg rect{fill:currentColor;stroke:none}
-.ops-mic .lab{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;color:var(--parch3);white-space:nowrap}
-.ops-mic[aria-pressed="true"]{color:#fff;border-color:var(--ox2);background:radial-gradient(circle,#5a1a24 0,#2a0f14 75%);box-shadow:0 0 0 6px rgba(208,100,112,.18),0 0 34px rgba(208,100,112,.45)}
-.ops-mic.off{opacity:.45}
-.ops-cmd{flex:1;display:flex;align-items:center;min-width:0;border:0;border-radius:999px;background:rgba(232,220,192,.08);transition:box-shadow .3s,background .3s}
-.ops-cmd input{flex:1;min-width:0;min-height:42px;padding:0 6px 0 16px;border:0;background:transparent;color:var(--parch);font:400 16px/1 "Noto Sans KR",sans-serif;outline:none}
-.ops-cmd input::placeholder{color:var(--parch3);font-size:13.5px}
-.ops-cmd button{flex:none;width:42px;height:42px;border:0;background:none;color:var(--brass);font-size:17px;cursor:pointer}
-.ops-cmd:focus-within{background:rgba(232,220,192,.12);box-shadow:0 0 22px rgba(201,162,39,.25)}
-.ops-dock{position:absolute;left:16px;right:16px;bottom:calc(134px + env(safe-area-inset-bottom));z-index:3;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
-.ops-chip{pointer-events:auto;min-height:30px;padding:0 12px;border:0;border-radius:999px;background:rgba(232,220,192,.08);color:var(--parch2);font:600 12px/1 "Noto Sans KR",sans-serif;cursor:pointer}
-.ops-chip:hover{color:var(--parch);background:rgba(201,162,39,.18)}
 body.mode-map #unlockPanel.open{border:0;background:rgba(10,12,16,.94);box-shadow:0 0 70px 30px rgba(0,0,0,.6)}
 @media (max-width:720px){
-.ops-top{padding:10px 10px 22px;padding-top:calc(10px + env(safe-area-inset-top));gap:6px}
+.ops-top{padding:10px 10px 0;padding-top:calc(10px + env(safe-area-inset-top));gap:6px}
 .ops-upd{display:none}
 .ops-time{font-size:52px}
 .ops-btn{min-height:30px;padding:0 10px;font-size:11px}
 .ops-top .ops-tag.ex{display:none}
-.ops-ctl{flex-wrap:wrap;justify-content:center;gap:10px 18px}
-.ops-cmd{order:3;flex-basis:100%}
-.ops-bottom{padding-top:22px;background:linear-gradient(0deg,rgba(10,12,16,.98) 62%,rgba(10,12,16,0))}
-.ops-dock{bottom:calc(168px + env(safe-area-inset-bottom))}
 }
+#ops.tall .st-txt,#ops.tall .st-leg,#ops.tall .st-sheet,#ops.tall .st-glow,#ops.tall .st-bulb{animation:none}
 @media (prefers-reduced-motion: reduce){
-.ops-core>svg,.ops-core::before,.r-sweep,.r-pulse,.c-pulse,.ops-links path{animation:none!important}
-.ops-panel,.ops-time,.ops-links,.ops-bottom,.ops-dock,.ops-side{transition:none!important}
-}`;
+.ops-core>svg,.ops-core::before,.r-sweep,.r-pulse,.c-pulse,.ops-staff *{animation:none!important}
+.ops-panel,.ops-veil,.ops-cap{transition:none!important}
+}
+`;
     document.head.append(h('style', { id: 'ops-style' }, css));
   }
 })();
