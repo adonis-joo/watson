@@ -1,18 +1,16 @@
-// 왓슨 작전실 — 주인 화면의 기본 모양 (2026-12-03 개편: 221B 방)
-// - 가운데 큰 'watson' 원만 또렷하고, 나머지는 흐린 배경입니다(심도 효과).
-//   왼쪽: 책상 위에 흩어진 서류(생산 현황·일정·할 일 …, 진짜 데이터). 마우스를 올리거나 누르면 또렷하게 앞으로 나옵니다.
-//   오른쪽: 일하는 AI 직원들(화면·서버·저장소·연결·잠금·알림·두뇌·검사) 그림. SVG·CSS로만 그림.
-//   전체: 담배 연기·안개가 천천히 흐르는 층(캔버스, 낮은 해상도·초당 장면 수 제한, 움직임 줄이기 설정이면 멈춤).
+// 왓슨 작전실 — 주인 화면의 기본 모양 (2026-12-03 9차: 221B 그림 배경)
+// - 배경은 그림 한 장(221b.jpg, 화면을 덮도록 확대)뿐입니다.
+// - 가운데 'Watson' 원(바탕 투명, 화면 높이 53%)만 보입니다.
+// - 서류(생산 현황·일정·할 일 …, 진짜 데이터)는 평소 숨겨 두고, 말로 부르면("생산 현황 보여 줘") 앞에 뜹니다.
 // - '눌러서 들어가기' 첫 화면은 없앴습니다. 잠금(비밀번호)을 지나면 바로 이 화면입니다.
 // - 아래 명령 칸(글 입력·?·말하기 버튼)은 없앴습니다. 가운데 왓슨을 누르면 듣기 시작합니다. 도움말은 "도움말"이라고 말하면 뜹니다.
 // - 데이터는 index.html 이 넘겨 주는 창구(api)에서만 읽습니다. 이 파일은 바깥으로 아무것도 보내지 않습니다.
 //   (음성 인식은 브라우저 기능입니다. 크롬은 소리를 구글 서버에서 글자로 바꿉니다.)
-// - 외부 라이브러리·그림 파일 없음. CSP: 이 파일은 script-src 'self' 로 읽히고, 스타일은 <style> 로 넣습니다(style-src 'unsafe-inline').
+// - 외부 라이브러리 없음. 그림은 같은 곳의 221b.jpg 한 장(img-src 'self'). CSP: 이 파일은 script-src 'self' 로 읽히고, 스타일은 <style> 로 넣습니다(style-src 'unsafe-inline').
 (function () {
   'use strict';
   if (typeof document === 'undefined') return;
 
-  // ---------- 작은 도구 ----------
   // ---------- 작은 도구 ----------
   const SVGNS = 'http://www.w3.org/2000/svg';
   function h(tag, attrs, ...kids) {
@@ -50,12 +48,11 @@
   };
   const hasBatchim = (w) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
   const eul = (w) => `${w}${hasBatchim(w) ? '을' : '를'}`;
-  const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 됨 */ } } };
 
   // ---------- 상태 ----------
   let api = null, built = false, visible = false;
-  let root, smoke, sctx, desk, staff, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
+  let root, desk, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
   let vw = 0, vh = 0, tall = false;
   const panels = new Map();
   let zTop = 10, focusId = null, docView = null;
@@ -72,9 +69,6 @@
     { id: 'equipment', en: 'MACHINERY', ko: '설비', view: 'equipment', w: 400, build: pEquipment, example: true, deco: 'clip' },
     { id: 'study', en: 'STUDIES', ko: '학습', view: 'study', w: 400, build: pStudy, deco: '' },
   ];
-  // 서류 놓는 자리: [가로 비율, 세로 비율, 기울기(도)]. 넓은 화면은 왼쪽 책상, 세로 화면은 화면 전체에 흩음.
-  const SLOT_WIDE = { production: [0.27, 0.15, -8], schedule: [0.74, 0.19, 7], ideas: [0.22, 0.40, 4], tasks: [0.72, 0.46, -11], brief: [0.30, 0.66, 10], channel: [0.80, 0.72, -5], equipment: [0.18, 0.91, -3], study: [0.70, 0.95, 12] };
-  const SLOT_TALL = { channel: [0.50, 0.05, 3], schedule: [0.16, 0.20, -8], tasks: [0.84, 0.17, 9], production: [0.10, 0.50, 6], ideas: [0.90, 0.47, -7], brief: [0.22, 0.80, -10], study: [0.80, 0.86, 5], equipment: [0.50, 0.97, -4] };
 
   // ---------- 글자 (잠긴 문구는 풀렸을 때만) ----------
   function tx(v, lockedLabel) {
@@ -336,44 +330,23 @@
     p.body.replaceChildren(...[].concat(kids).filter(Boolean));
   }
 
-  // ---------- 배치: 가운데 원 · 왼쪽 서류 · 오른쪽 직원 ----------
+  // ---------- 배치: 가운데 원 (서류는 숨김, 부를 때만 가운데에 뜸) ----------
   let coreBox = { cx: 0, cy: 0, D: 0 };
   function layout() {
     vw = window.innerWidth; vh = window.innerHeight;
     tall = vw < 560 || (vw < 900 && vh > vw * 1.1);
     root.classList.toggle('tall', tall);
     const cb = Math.max(60, clockEl.getBoundingClientRect().bottom || 120);
-    const gap = tall ? 18 : 6;
-    let D = tall ? Math.min(vw * 0.85, vh * 0.55) : Math.min(vh * 0.75, vw * 0.5);
-    let cy = tall ? Math.max(cb + gap + D / 2, vh * 0.42) : Math.max(cb + gap + D / 2, vh * 0.5);
-    if (cy + D / 2 > vh - 8) { D = Math.max(150, vh - 8 - cb - gap); cy = cb + gap + D / 2; }
+    let D = tall ? Math.min(vw * 0.85, vh * 0.53) : Math.min(vh * 0.53, vw * 0.5);
+    let cy = vh / 2;
+    // 시계와 겹치면 아래로 비킴(낮은 창에서만)
+    if (cy - D / 2 < cb + 6) { cy = cb + 6 + D / 2; if (cy + D / 2 > vh - 8) { D = Math.max(150, vh - 14 - cb); cy = cb + 6 + D / 2; } }
     const cx = vw / 2;
     coreBox = { cx, cy, D };
     // 원 그림은 300px 상자(바깥 고리 지름 286px)를 키워서 씀 → 글자·고리 비율 그대로
     coreEl.style.transform = `translate(${(cx - 150).toFixed(1)}px, ${(cy - 150).toFixed(1)}px) scale(${(D / 286).toFixed(4)})`;
-    // 서류
-    const slots = tall ? SLOT_TALL : SLOT_WIDE;
-    let x0 = 0, x1 = vw, y0 = 0, y1 = vh, s;
-    if (tall) s = clamp((vw / 390) * 0.46, 0.36, 0.62);
-    else { x1 = Math.max(vw * 0.26, cx - D * 0.36); y0 = vh * 0.04; s = clamp(Math.min((vh / 1080) * 0.66, (x1 * 0.62) / 450), 0.34, 0.85); }
-    for (const p of panels.values()) {
-      const [fx, fy, r] = slots[p.id] || [0.5, 0.5, 0];
-      p.el.style.width = `${tall ? 350 : p.def.w}px`;
-      p.el.style.setProperty('--x', `${(x0 + fx * (x1 - x0)).toFixed(1)}px`);
-      p.el.style.setProperty('--y', `${(y0 + fy * (y1 - y0)).toFixed(1)}px`);
-      p.el.style.setProperty('--r', `${r}deg`);
-      p.el.style.setProperty('--s', s.toFixed(3));
-      // 마우스를 올렸을 때(1.3배) 화면 밖으로 나가지 않게 자리를 당김
-      const hs = s * 1.3, hw = (p.el.offsetWidth || p.def.w) * hs / 2, hh = (p.el.offsetHeight || 300) * hs / 2;
-      const px = x0 + fx * (x1 - x0), py = y0 + fy * (y1 - y0), topY = (topHud.offsetHeight || 60) * 0.5;
-      p.el.style.setProperty('--hx', `${clamp(px, hw + 8, Math.max(hw + 8, vw - hw - 8)).toFixed(1)}px`);
-      p.el.style.setProperty('--hy', `${clamp(py, topY + hh + 8, Math.max(topY + hh + 8, vh - hh - 8)).toFixed(1)}px`);
-    }
-    // 직원 그림
-    if (tall) Object.assign(staff.style, { left: '0px', width: `${vw}px`, top: `${(vh * 0.52).toFixed(0)}px`, height: `${(vh * 0.48).toFixed(0)}px` });
-    else { const sl = cx + D * 0.36; Object.assign(staff.style, { left: `${sl.toFixed(0)}px`, width: `${Math.max(160, vw - sl).toFixed(0)}px`, top: `${(vh * 0.06).toFixed(0)}px`, height: `${(vh * 0.94).toFixed(0)}px` }); }
+    for (const p of panels.values()) p.el.style.width = `${tall ? 350 : p.def.w}px`;
     if (focusId) placeFocus(panels.get(focusId));
-    resizeSmoke();
   }
 
   // ---------- 서류 앞으로 가져오기 ----------
@@ -439,167 +412,8 @@
     if (!keepVeil) setVeil();
     return true;
   }
-  // 221B: 처음 모습(서류는 제자리, 문서는 닫힘)
+  // 221B: 처음 모습(서류·문서 모두 닫힘)
   function reset() { closeDoc(true); unfocus(true); setVeil(); }
-
-  // ---------- 오른쪽 배경: 일하는 AI 직원들 (SVG·CSS로만 그림) ----------
-  function station(x, y, k, role, kind, i) {
-    const dl = (n) => `animation-delay:-${(n * 0.7 + hash01(role + n) * 2.4).toFixed(2)}s`;
-    const g = S('g', { transform: `translate(${x} ${y}) scale(${k})` });
-    g.append(S('ellipse', { cx: -40, cy: -20, rx: 82, ry: 58, fill: 'url(#stLamp)', class: 'st-glow', style: dl(1) }));
-    // 사람 (앞을 보고 앉음)
-    const fig = S('g', { class: 'st-fig' + (i % 3 === 1 ? ' nod' : ''), style: dl(2) },
-      S('path', { d: 'M-24 2 C-26 -30 -16 -44 0 -46 C16 -44 26 -30 24 2 Z', fill: '#1d222b' }),
-      S('rect', { x: -4, y: -53, width: 8, height: 9, fill: '#1d222b' }),
-      S('circle', { cy: -63, r: 11, fill: '#262c37' }));
-    if (i % 4 === 0) fig.append(S('rect', { x: -9, y: -94, width: 18, height: 22, fill: '#0c0e12' }), S('rect', { x: -15, y: -74, width: 30, height: 4, fill: '#0c0e12' }));
-    else if (i % 4 === 2) fig.append(S('path', { d: 'M-11 -69 A11 11 0 0 1 11 -69 Z', fill: '#0c0e12' }), S('rect', { x: -16, y: -70, width: 32, height: 3.5, rx: 1.5, fill: '#0c0e12' }));
-    else if (i % 4 === 3) fig.append(S('path', { d: 'M-12 -67 Q0 -84 12 -67 L15 -65 L-15 -65 Z', fill: '#3a2f1f' }));
-    g.append(fig);
-    // 팔 (치기 · 쓰기)
-    const arm = (side, cls, n) => S('g', { class: cls, style: dl(n) }, S('path', { d: side < 0 ? 'M-18 -32 Q-24 -12 -9 -5' : 'M18 -32 Q24 -12 9 -5', stroke: '#1d222b', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }), S('circle', { cx: side * 9, cy: -5, r: 3.6, fill: '#8c7f68' }));
-    // 책상
-    g.append(S('rect', { x: -64, y: -4, width: 128, height: 7, fill: '#4a3522' }), S('rect', { x: -59, y: 3, width: 118, height: 32, fill: '#2b1f14' }), S('circle', { cx: 0, cy: 18, r: 2.2, fill: '#8a6f2a' }));
-    // 등 (초록 갓)
-    g.append(S('g', { class: 'st-lamp' },
-      S('ellipse', { cx: -46, cy: -5, rx: 9, ry: 2.6, fill: '#6b5530' }), S('line', { x1: -46, y1: -5, x2: -46, y2: -30, stroke: '#6b5530', 'stroke-width': 2 }),
-      S('path', { d: 'M-61 -28 L-31 -28 L-37 -39 L-55 -39 Z', fill: '#2f5d3a' }), S('ellipse', { cx: -46, cy: -27, rx: 11, ry: 2.4, fill: '#F4D27A', class: 'st-bulb', style: dl(4) })));
-    if (kind === 'screen') {
-      g.append(S('rect', { x: 16, y: -40, width: 42, height: 32, rx: 3, fill: '#0c1410', stroke: '#8a6f2a', 'stroke-width': 2 }),
-        S('rect', { x: 20, y: -36, width: 34, height: 24, fill: '#6E8B74', class: 'st-scr', style: dl(5) }),
-        S('rect', { x: 23, y: -32, width: 20, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(6) }), S('rect', { x: 23, y: -27, width: 26, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(7) }), S('rect', { x: 23, y: -22, width: 14, height: 2, fill: '#cfe3d2', class: 'st-txt', style: dl(8) }),
-        S('rect', { x: 34, y: -8, width: 6, height: 4, fill: '#8a6f2a' }));
-      g.append(arm(-1, 'st-hl', 3), arm(1, 'st-hr', 4));
-    } else if (kind === 'type') {
-      g.append(S('g', { class: 'st-sheet', style: dl(5) }, S('rect', { x: -13, y: -34, width: 26, height: 22, fill: '#e8dcc0' }), S('rect', { x: -9, y: -30, width: 18, height: 1.6, fill: '#6d604c' }), S('rect', { x: -9, y: -26, width: 14, height: 1.6, fill: '#6d604c' })),
-        S('path', { d: 'M-24 -2 L24 -2 L18 -16 L-18 -16 Z', fill: '#26272b', stroke: '#8a6f2a', 'stroke-width': 1 }));
-      g.append(arm(-1, 'st-hl', 3), arm(1, 'st-hr', 4));
-      g.append(S('rect', { x: 30, y: -9, width: 22, height: 5, fill: '#d8ccb0' }), S('rect', { x: 32, y: -13, width: 20, height: 4, fill: '#cbbd9e' }));
-    } else {
-      g.append(S('rect', { x: -18, y: -9, width: 34, height: 6, fill: '#e8dcc0', transform: 'skewX(-20)' }));
-      g.append(arm(-1, '', 3), S('g', { class: 'st-write', style: dl(4) }, S('path', { d: 'M18 -32 Q22 -14 8 -7', stroke: '#1d222b', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }), S('circle', { cx: 8, cy: -7, r: 3.6, fill: '#8c7f68' }), S('line', { x1: 8, y1: -7, x2: 18, y2: -24, stroke: '#e8dcc0', 'stroke-width': 1.4 })));
-      g.append(S('rect', { x: 26, y: -12, width: 26, height: 8, fill: '#5a2a26' }), S('rect', { x: 28, y: -18, width: 22, height: 6, fill: '#3d4a3a' }));
-    }
-    if (i % 2 === 0) {
-      const cx0 = kind === 'screen' ? -22 : 40;
-      g.append(S('rect', { x: cx0 - 5, y: -12, width: 10, height: 8, rx: 2, fill: '#d9cfb8' }), S('path', { d: `M${cx0 + 5} -10 q4 1 0 5`, stroke: '#d9cfb8', 'stroke-width': 1.4, fill: 'none' }));
-      for (let j = 0; j < 2; j++) g.append(S('path', { d: `M${cx0 - 2 + j * 4} -14 q-4 -6 0 -12 q4 -6 0 -12`, stroke: '#d6cdb6', 'stroke-width': 1.5, fill: 'none', 'stroke-linecap': 'round', class: 'st-steam', style: dl(9 + j) }));
-    }
-    g.append(S('text', { x: 0, y: 52, 'text-anchor': 'middle', class: 'st-lab' }, role));
-    return g;
-  }
-  function buildStaff() {
-    const svg = S('svg', { viewBox: '0 0 600 800', preserveAspectRatio: 'xMidYMax slice', class: 'ops-staff-svg', 'aria-hidden': 'true' });
-    svg.append(S('defs', null,
-      S('radialGradient', { id: 'stLamp' }, S('stop', { offset: '0', 'stop-color': '#F4D27A', 'stop-opacity': '.75' }), S('stop', { offset: '1', 'stop-color': '#F4D27A', 'stop-opacity': '0' })),
-      S('radialGradient', { id: 'stGas' }, S('stop', { offset: '0', 'stop-color': '#FFE7A8', 'stop-opacity': '.7' }), S('stop', { offset: '1', 'stop-color': '#FFE7A8', 'stop-opacity': '0' })),
-      S('linearGradient', { id: 'stWin', x1: 0, y1: 0, x2: 0, y2: 1 }, S('stop', { offset: '0', 'stop-color': '#34404c' }), S('stop', { offset: '1', 'stop-color': '#171c23' }))));
-    // 벽 · 창문 · 책장 · 바닥
-    svg.append(S('rect', { x: 0, y: 0, width: 600, height: 270, fill: '#1b2029' }), S('rect', { x: 0, y: 266, width: 600, height: 534, fill: '#211a12' }), S('rect', { x: 0, y: 262, width: 600, height: 5, fill: '#2e2318' }));
-    for (const wx of [40, 430]) svg.append(S('g', null, S('rect', { x: wx, y: 44, width: 130, height: 170, fill: 'url(#stWin)', stroke: '#3a2c1d', 'stroke-width': 6 }), S('line', { x1: wx + 65, y1: 44, x2: wx + 65, y2: 214, stroke: '#3a2c1d', 'stroke-width': 4 }), S('line', { x1: wx, y1: 129, x2: wx + 130, y2: 129, stroke: '#3a2c1d', 'stroke-width': 4 })));
-    const shelf = S('g', null, S('rect', { x: 214, y: 34, width: 172, height: 222, fill: '#21170e' }));
-    for (let r = 0; r < 4; r++) {
-      let x = 220;
-      while (x < 380) {
-        const w = 5 + Math.floor(hash01(`bk${r}-${x}`) * 9), hh = 30 + hash01(`bh${r}-${x}`) * 16;
-        shelf.append(S('rect', { x, y: 34 + 54 * r + (50 - hh), width: Math.min(w, 380 - x), height: hh, fill: ['#5a2a26', '#3d4a3a', '#6b5530', '#2d3442', '#4a3826'][Math.floor(hash01(`bc${r}-${x}`) * 5)] }));
-        x += w + 1;
-      }
-      shelf.append(S('rect', { x: 214, y: 84 + 54 * r, width: 172, height: 4, fill: '#3a2c1d' }));
-    }
-    svg.append(shelf);
-    // 천장에 걸린 가스등 둘
-    for (const gx of [150, 470]) svg.append(S('g', null, S('line', { x1: gx, y1: 0, x2: gx, y2: 26, stroke: '#4a3a22', 'stroke-width': 2 }), S('circle', { cx: gx, cy: 34, r: 46, fill: 'url(#stGas)', class: 'st-gas' }), S('path', { d: `M${gx - 8} 26 L${gx + 8} 26 L${gx + 5} 40 L${gx - 5} 40 Z`, fill: '#8a6f2a' })));
-    // 서류를 나르는 사람 (뒤쪽 벽 앞을 오감)
-    svg.append(S('g', { transform: 'translate(0 300) scale(.6)' }, S('g', { class: 'st-courier' },
-      S('circle', { cx: 0, cy: -70, r: 10, fill: '#262c37' }), S('rect', { x: -9, y: -92, width: 18, height: 18, fill: '#0c0e12' }), S('rect', { x: -14, y: -76, width: 28, height: 3.5, fill: '#0c0e12' }),
-      S('path', { d: 'M-14 -58 L14 -58 L12 -14 L-12 -14 Z', fill: '#1d222b' }),
-      S('g', { class: 'st-leg' }, S('line', { x1: -5, y1: -14, x2: -9, y2: 12, stroke: '#1d222b', 'stroke-width': 6, 'stroke-linecap': 'round' })),
-      S('g', { class: 'st-leg b' }, S('line', { x1: 5, y1: -14, x2: 9, y2: 12, stroke: '#1d222b', 'stroke-width': 6, 'stroke-linecap': 'round' })),
-      S('rect', { x: 10, y: -48, width: 20, height: 26, fill: '#e8dcc0', transform: 'rotate(-8 20 -35)' }))));
-    const ST = [
-      [150, 360, 0.6, '화면', 'screen'], [450, 362, 0.6, '서버', 'type'],
-      [120, 480, 0.74, '저장소', 'write'], [440, 486, 0.74, '연결', 'screen'],
-      [170, 610, 0.88, '잠금', 'type'], [455, 618, 0.88, '알림', 'screen'],
-      [125, 742, 1.0, '두뇌', 'write'], [430, 748, 1.0, '검사', 'type'],
-    ];
-    ST.forEach(([x, y, k, role, kind], i) => svg.append(station(x, y, k, role, kind, i)));
-    return h('div', { class: 'ops-staff', 'aria-hidden': 'true' }, svg);
-  }
-
-  // ---------- 담배 연기·안개 (캔버스 한 장, 낮은 해상도, 초당 장면 수 제한) ----------
-  const SM = { sprites: [], fog: [], wisps: [], last: 0, emit: 0, raf: 0, k: 0.5, w: 0, h: 0 };
-  const coarse = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
-  function smokeSprite(seed) {
-    const c = document.createElement('canvas'); c.width = c.height = 160;
-    const g = c.getContext('2d');
-    for (let i = 0; i < 9; i++) {
-      const x = 80 + (hash01(seed + 'x' + i) - 0.5) * 56, y = 80 + (hash01(seed + 'y' + i) - 0.5) * 44, r = 22 + hash01(seed + 'r' + i) * 20;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, 'rgba(214,206,188,.26)'); gr.addColorStop(0.55, 'rgba(196,188,170,.10)'); gr.addColorStop(1, 'rgba(186,178,160,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 160, 160);
-    }
-    return c;
-  }
-  function initSmoke() {
-    SM.sprites = [0, 1, 2, 3].map((i) => smokeSprite('sm' + i));
-    const n = coarse || tall ? 9 : 16;
-    SM.fog = Array.from({ length: n }, (_, i) => ({
-      x: hash01('fx' + i), y: 0.1 + hash01('fy' + i) * 0.95, r: 0.32 + hash01('fr' + i) * 0.4,
-      vx: (0.35 + hash01('fv' + i)) * 0.0000075 * (hash01('fd' + i) > 0.3 ? 1 : -1), vy: -(0.000002 + hash01('fw' + i) * 0.000004),
-      a: 0.16 + hash01('fa' + i) * 0.24, rot: hash01('fo' + i) * 6.28, vr: (hash01('fq' + i) - 0.5) * 0.00006, spr: i % 4, ph: hash01('fp' + i) * 6.28,
-    }));
-  }
-  function resizeSmoke() {
-    if (!smoke) return;
-    SM.k = coarse || tall ? 0.4 : 0.5;
-    SM.w = vw; SM.h = vh;
-    smoke.width = Math.max(1, Math.round(vw * SM.k)); smoke.height = Math.max(1, Math.round(vh * SM.k));
-    if (RM.matches) drawSmoke(performance.now(), 0);
-  }
-  // 담배 연기가 피어오르는 곳 (화면 비율): 왼쪽 책상 재떨이 · 오른쪽 직원 방
-  const sources = () => (tall ? [[0.2, 0.99]] : [[0.3, 0.995], [Math.min(0.92, coreBox.cx / vw + (coreBox.D / vw) * 0.62), 0.97]]);
-  function drawSmoke(t, dt) {
-    const c = sctx, W = SM.w, H = SM.h, big = Math.max(W, H);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, smoke.width, smoke.height); c.setTransform(SM.k, 0, 0, SM.k, 0, 0);
-    // 1) 방 안에 가라앉은 안개
-    for (const f of SM.fog) {
-      if (dt) { f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.x > 1.35) f.x = -0.35; if (f.x < -0.35) f.x = 1.35; if (f.y < -0.3) f.y = 1.25; }
-      const r = f.r * big, x = f.x * W, y = f.y * H + Math.sin(t * 0.00012 + f.ph) * 18;
-      c.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 0.0002 + f.ph));
-      c.save(); c.translate(x, y); c.rotate(f.rot); c.drawImage(SM.sprites[f.spr], -r, -r, r * 2, r * 2); c.restore();
-    }
-    // 2) 가늘게 피어오르는 담배 연기
-    if (dt) {
-      SM.emit += dt;
-      const every = coarse || tall ? 520 : 300, cap = coarse || tall ? 18 : 34;
-      while (SM.emit > every) {
-        SM.emit -= every;
-        if (SM.wisps.length < cap) for (const [sx, sy] of sources()) SM.wisps.push({ x: sx * W, y: sy * H, age: 0, life: 8000 + Math.random() * 4000, seed: Math.random() * 6.28, spr: Math.floor(Math.random() * 4), rot: Math.random() * 6.28 });
-      }
-      for (const w of SM.wisps) { w.age += dt; w.y -= dt * (0.028 + 0.01 * Math.sin(w.seed)); w.x += Math.sin(w.age * 0.0011 + w.seed) * dt * 0.022 + dt * 0.006; w.rot += dt * 0.0002; }
-      SM.wisps = SM.wisps.filter((w) => w.age < w.life);
-    }
-    for (const w of SM.wisps) {
-      const u = w.age / w.life, r = 14 + u * 150;
-      c.globalAlpha = Math.min(1, u * 6) * (1 - u) * 0.9;
-      c.save(); c.translate(w.x, w.y); c.rotate(w.rot); c.drawImage(SM.sprites[w.spr], -r, -r * 0.8, r * 2, r * 1.6); c.restore();
-    }
-    c.globalAlpha = 1;
-  }
-  function smokeLoop(t) {
-    SM.raf = 0;
-    if (!visible || document.hidden || RM.matches) return;
-    const fpsGap = coarse || tall ? 50 : 33; // 휴대폰 초당 20장, 컴퓨터 30장
-    if (!SM.last) SM.last = t;
-    if (t - SM.last >= fpsGap) { drawSmoke(t, Math.min(120, t - SM.last)); SM.last = t; }
-    SM.raf = requestAnimationFrame(smokeLoop);
-  }
-  function startSmoke() {
-    if (RM.matches) { drawSmoke(performance.now(), 0); return; }
-    if (!SM.raf) { SM.last = 0; SM.raf = requestAnimationFrame(smokeLoop); }
-  }
-  function stopSmoke() { if (SM.raf) cancelAnimationFrame(SM.raf); SM.raf = 0; SM.last = 0; }
 
   // ---------- 가운데 (왓슨) ----------
   function buildCore() {
@@ -614,7 +428,7 @@
       S('circle', { r: 150, class: 'c-pulse' }));
     coreEl = h('div', { class: 'ops-core', role: 'button', tabindex: 0, 'aria-label': '왓슨. 누르면 듣기 시작', 'aria-pressed': 'false' }, ring1, ring2, ring3,
       h('div', { class: 'core-in' },
-        h('div', { class: 'core-word', 'aria-hidden': 'true' }, 'watson'),
+        h('div', { class: 'core-word', 'aria-hidden': 'true' }, 'Watson'),
         h('div', { class: 'core-state', id: 'opsState' }, '')));
     coreEl.addEventListener('click', () => micToggle());
     coreEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); micToggle(); } });
@@ -786,7 +600,7 @@
       h('h3', null, '손가락·마우스'),
       h('ul', null,
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
-        h('li', null, '서류에 마우스 올리기: 또렷하게 · 서류 누르기: 앞으로 가져와 크게 보기 · 바깥 누르기: 제자리로'),
+        h('li', null, '서류는 말로 부르면 앞에 뜹니다 · 바깥 누르기 또는 ×: 닫기'),
         h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
         h('li', null, '키보드: 스페이스 = 듣기, Esc = 닫기, Home = 221B')),
       h('p', { class: 'ops-note' }, '음성 인식은 브라우저 기능입니다. 크롬에서는 소리가 구글 서버에서 글자로 바뀝니다.'));
@@ -799,13 +613,11 @@
     if (built) return; built = true;
     injectStyle();
     root = h('div', { id: 'ops', class: 'ops', hidden: true, role: 'region', 'aria-label': '작전실 — 221B' });
-    staff = buildStaff();
+    const bg = h('img', { class: 'ops-bg', src: '221b.jpg', alt: '', 'aria-hidden': 'true', draggable: 'false', decoding: 'async' });
     desk = h('div', { class: 'ops-desk' });
-    smoke = h('canvas', { class: 'ops-smoke', 'aria-hidden': 'true' }); sctx = smoke.getContext('2d');
-    const vignette = h('div', { class: 'ops-vignette', 'aria-hidden': 'true' });
     veil = h('div', { class: 'ops-veil', 'aria-hidden': 'true' });
     veil.addEventListener('click', () => { closeDoc(true); unfocus(); });
-    root.append(staff, desk, smoke, vignette, buildCore(), veil);
+    root.append(bg, buildCore(), desk, veil);
     for (const d of DEFS) makePanel(d);
 
     updEl = h('span', { class: 'ops-upd' }, '최근 업데이트 —');
@@ -823,13 +635,11 @@
     capEl = h('p', { class: 'ops-cap', 'aria-live': 'polite' }, capHeard, capSaid);
     root.append(topHud, capEl, buildDoc());
     document.body.append(root);
-    initSmoke();
 
     document.addEventListener('keydown', onKey);
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (visible) layout(); }, 120); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { stopSmoke(); stopMic(); } else if (visible) startSmoke(); });
-    if (RM.addEventListener) RM.addEventListener('change', () => { if (!visible) return; stopSmoke(); startSmoke(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopMic(); });
     if (window.speechSynthesis) {
       try { pickVoice(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', pickVoice) : (speechSynthesis.onvoiceschanged = pickVoice); } catch { /* 없음 */ }
     }
@@ -856,11 +666,10 @@
     paintClock(new Date());
     refresh();
     layout();
-    startSmoke();
   }
   function hide() {
     if (!built) return;
-    visible = false; root.hidden = true; stopMic(); stopSmoke();
+    visible = false; root.hidden = true; stopMic();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
   }
   function update(a) { api = a; if (built) refresh(); }
@@ -871,74 +680,37 @@
     const css = `
 #ops{--ink:#0E1116;--brass:#C9A227;--brass2:#E0BE57;--brass-d:rgba(201,162,39,.36);--parch:#E8DCC0;--parch2:#BDB297;--parch3:#8C836F;--ox:#7A1F2B;--ox2:#D06470;--verd:#6E8B74;--verd2:#98BBA0;
 position:fixed;inset:0;z-index:50;overflow:hidden;color:var(--parch);font-family:Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.01em;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color-scheme:dark;
-background:radial-gradient(ellipse 50% 65% at 16% 72%,rgba(96,64,32,.42),rgba(96,64,32,0) 70%),radial-gradient(ellipse 45% 60% at 86% 62%,rgba(201,162,39,.09),rgba(201,162,39,0) 70%),radial-gradient(ellipse 90% 70% at 50% 40%,#171D26 0%,#0E1116 55%,#06080B 100%) #0B0E13}
+background:#0b0c0e}
 #ops[hidden]{display:none}
 #ops .num{font-variant-numeric:lining-nums tabular-nums}
 #ops :focus-visible{outline:2px solid var(--brass2);outline-offset:3px}
 @keyframes opsSpin{to{transform:rotate(360deg)}}
 @keyframes opsPulse{0%{opacity:.7;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
 @keyframes opsBreath{0%,100%{opacity:.5}50%{opacity:1}}
-/* 오른쪽 배경: 일하는 직원들 (흐림) */
-.ops-staff{position:absolute;z-index:1;pointer-events:none;filter:blur(3px) brightness(.85) saturate(.85)}
-.ops-staff{-webkit-mask-image:radial-gradient(ellipse 78% 92% at 62% 62%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 78% 92% at 62% 62%,#000 55%,transparent 100%)}
-#ops.tall .ops-staff{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 30%);mask-image:linear-gradient(180deg,transparent 0,#000 30%)}
-.ops-staff svg{display:block;width:100%;height:100%}
-#ops.tall .ops-staff{filter:blur(2.5px) brightness(.6) saturate(.7);opacity:.8}
-.ops-staff .st-hl,.ops-staff .st-hr,.ops-staff .st-write,.ops-staff .st-fig,.ops-staff .st-steam,.ops-staff .st-sheet,.ops-staff .st-leg,.ops-staff .st-txt{transform-box:fill-box}
-.st-hl,.st-hr{animation:stTap .34s linear infinite}
-.st-write{animation:stWrite 1.2s ease-in-out infinite}
-.st-fig.nod{transform-origin:50% 100%;animation:stNod 6s ease-in-out infinite}
-.st-scr{animation:stScr 2.8s linear infinite}
-.st-txt{transform-origin:0 50%;animation:stTxt 1.8s steps(4,end) infinite}
-.st-steam{opacity:0;animation:stSteam 3.4s linear infinite}
-.st-sheet{animation:stSheet 7s steps(7,end) infinite}
-.st-glow,.st-bulb{animation:stGlow 5s ease-in-out infinite}
-.st-gas{animation:stGlow 3.7s ease-in-out infinite}
-.st-courier{animation:stWalk 28s linear infinite}
-.st-leg{transform-origin:50% 0;animation:stLeg .7s ease-in-out infinite alternate}
-.st-leg.b{animation-direction:alternate-reverse}
-.st-lab{fill:#C9A227;font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.12em;opacity:.85}
-@keyframes stTap{0%,49%{transform:translateY(0)}50%,100%{transform:translateY(-3px)}}
-@keyframes stWrite{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
-@keyframes stNod{0%,100%{transform:rotate(0)}50%{transform:rotate(2.5deg)}}
-@keyframes stScr{0%,44%,56%,100%{opacity:.5}48%{opacity:.95}52%{opacity:.62}}
-@keyframes stTxt{0%{transform:scaleX(.2)}100%{transform:scaleX(1)}}
-@keyframes stSteam{0%{opacity:0;transform:translateY(0)}25%{opacity:.7}100%{opacity:0;transform:translateY(-16px)}}
-@keyframes stSheet{0%{transform:translateY(0)}100%{transform:translateY(-7px)}}
-@keyframes stGlow{0%,100%{opacity:.8}50%{opacity:1}}
-@keyframes stWalk{0%{transform:translateX(-120px)}100%{transform:translateX(1120px)}}
-@keyframes stLeg{0%{transform:rotate(-14deg)}100%{transform:rotate(14deg)}}
-/* 왼쪽 배경: 책상 위 서류 (흐림 → 올리거나 누르면 또렷하게) */
+/* 배경: 221B 그림 한 장, 화면을 덮도록 확대 */
+.ops-bg{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block;pointer-events:none;-webkit-user-drag:none}
+/* 서류: 평소 숨김 → 말로 부르면(.focus) 가운데에 뜸 */
 .ops-desk{position:absolute;inset:0;pointer-events:none}
 .ops-panel{box-sizing:border-box;color:var(--parch)}
 .ops-panel.paper,.ops-panel.doc{--parch:#2b2217;--parch2:#4a3e2e;--parch3:#6f6250;--brass:#8a6512;--brass2:#9c7414;--brass-d:rgba(138,101,18,.4);--ox2:#9b2c3a;--verd2:#3f6e4b;
 padding:18px 20px 14px;border:1px solid rgba(90,70,40,.35);border-radius:2px;color:var(--parch);text-shadow:none;
 background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),radial-gradient(circle at 86% 92%,rgba(120,88,40,.2),rgba(120,88,40,0) 46%),linear-gradient(176deg,#f0e7d0 0%,#e6d9bb 60%,#dccdab 100%);
 box-shadow:0 2px 3px rgba(0,0,0,.35),0 16px 34px rgba(0,0,0,.55)}
-.ops-panel.paper{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;transform:translate(var(--x,0),var(--y,0)) translate(-50%,-50%) rotate(var(--r,0deg)) scale(var(--s,.6));filter:blur(var(--blur,4.5px)) brightness(var(--dim,.62)) saturate(.75);transition:transform .55s cubic-bezier(.2,.75,.2,1),filter .35s,box-shadow .35s}
-#ops.tall .ops-panel.paper{--blur:3.5px;--dim:.48}
+.ops-panel.paper{position:absolute;left:0;top:0;pointer-events:none;visibility:hidden;opacity:0;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) scale(calc(var(--fs,1) * .92));transition:transform .4s cubic-bezier(.2,.75,.2,1),opacity .3s,visibility 0s linear .3s}
 .ops-panel.paper:nth-child(3n){background:radial-gradient(circle at 78% 20%,rgba(120,88,40,0) 19px,rgba(120,88,40,.22) 20px,rgba(120,88,40,.1) 23px,rgba(120,88,40,0) 24px),radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),linear-gradient(176deg,#efe4c8 0%,#e3d4b1 60%,#d8c7a2 100%)}
-@media (hover:hover){
-.ops-panel.paper:not(.focus):hover{filter:none;transform:translate(var(--hx,var(--x,0)),var(--hy,var(--y,0))) translate(-50%,-50%) rotate(0deg) scale(calc(var(--s,.6) * 1.3));z-index:45!important;box-shadow:0 4px 6px rgba(0,0,0,.4),0 28px 60px rgba(0,0,0,.7)}
-}
-.ops-panel.paper:not(.focus):focus-visible{filter:none;transform:translate(var(--hx,var(--x,0)),var(--hy,var(--y,0))) translate(-50%,-50%) rotate(0deg) scale(calc(var(--s,.6) * 1.3));z-index:45!important}
-.ops-panel.paper.focus{filter:none;cursor:default;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) rotate(0deg) scale(var(--fs,1));z-index:60!important;box-shadow:0 4px 8px rgba(0,0,0,.45),0 40px 90px rgba(0,0,0,.8);-webkit-user-select:text;user-select:text}
-.ops-panel.paper .ops-x{display:none}
-.ops-panel.paper.focus .ops-x{display:block}
+.ops-panel.paper.focus{visibility:visible;opacity:1;pointer-events:auto;transition:transform .4s cubic-bezier(.2,.75,.2,1),opacity .3s,visibility 0s;cursor:default;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) scale(var(--fs,1));z-index:60!important;box-shadow:0 4px 8px rgba(0,0,0,.45),0 40px 90px rgba(0,0,0,.8);-webkit-user-select:text;user-select:text}
 /* 핀 · 클립 · 테이프 */
 .ops-panel.paper::after{content:none;position:absolute;pointer-events:none}
 .ops-panel.paper.pin::after{content:"";top:-9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#f08a90 0,#a3232f 45%,#4b0f16 100%);box-shadow:0 4px 5px rgba(0,0,0,.5)}
 .ops-panel.paper.clip::after{content:"";top:-16px;left:30px;width:14px;height:46px;border:3px solid #b9b3a3;border-radius:9px;box-shadow:inset 0 0 0 3px transparent,1px 2px 2px rgba(0,0,0,.35)}
 .ops-panel.paper.tape::after{content:"";top:-13px;left:50%;width:120px;height:28px;margin-left:-60px;transform:rotate(-4deg);background:rgba(236,226,192,.62);border-left:1px dashed rgba(120,100,60,.35);border-right:1px dashed rgba(120,100,60,.35);box-shadow:0 1px 2px rgba(0,0,0,.2)}
-/* 연기 · 가장자리 어둡게 · 가리개 */
-.ops-smoke{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:20;pointer-events:none}
-.ops-vignette{position:absolute;inset:0;z-index:21;pointer-events:none;background:radial-gradient(ellipse 75% 80% at 50% 55%,rgba(5,6,9,0) 40%,rgba(5,6,9,.6) 100%)}
+/* 가리개 (서류·문서가 떠 있을 때만) */
 .ops-veil{position:absolute;inset:0;z-index:55;background:rgba(5,6,9,.55);opacity:0;pointer-events:none;transition:opacity .35s}
 .ops-veil.on{opacity:1;pointer-events:auto}
-/* 가운데 왓슨 (또렷함) */
-.ops-core{position:absolute;left:0;top:0;width:300px;height:300px;z-index:30;transform-origin:50% 50%;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:radial-gradient(circle,rgba(201,162,39,.14) 0,rgba(14,17,23,.94) 50%,rgba(12,14,19,.72) 62%,rgba(12,14,19,0) 71%)}
-.ops-core::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,.05) 28%,rgba(201,162,39,.13) 46%,rgba(201,162,39,.05) 58%,rgba(201,162,39,0) 70%);pointer-events:none;animation:opsBreath 7s ease-in-out infinite}
-#ops.listening .ops-core::before{background:radial-gradient(circle,rgba(208,100,112,.08) 28%,rgba(208,100,112,.22) 46%,rgba(208,100,112,.08) 58%,rgba(208,100,112,0) 70%)}
+/* 가운데 왓슨 (바탕 투명, 빛 테만 옅게) */
+.ops-core{position:absolute;left:0;top:0;width:300px;height:300px;z-index:30;transform-origin:50% 50%;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:transparent}
+.ops-core::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,0) 40%,rgba(201,162,39,.09) 50%,rgba(201,162,39,0) 64%);pointer-events:none;animation:opsBreath 7s ease-in-out infinite}
+#ops.listening .ops-core::before{background:radial-gradient(circle,rgba(208,100,112,0) 40%,rgba(208,100,112,.18) 50%,rgba(208,100,112,0) 64%)}
 .ops-core>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ops-core .r1{animation:opsSpin 120s linear infinite}
 .ops-core .r2{animation:opsSpin 70s linear infinite reverse}
@@ -1118,9 +890,8 @@ body.mode-map #unlockPanel.open{border:0;background:rgba(10,12,16,.94);box-shado
 .ops-btn{min-height:30px;padding:0 10px;font-size:11px}
 .ops-top .ops-tag.ex{display:none}
 }
-#ops.tall .st-txt,#ops.tall .st-leg,#ops.tall .st-sheet,#ops.tall .st-glow,#ops.tall .st-bulb{animation:none}
 @media (prefers-reduced-motion: reduce){
-.ops-core>svg,.ops-core::before,.r-sweep,.r-pulse,.c-pulse,.ops-staff *{animation:none!important}
+.ops-core>svg,.ops-core::before,.r-sweep,.r-pulse,.c-pulse{animation:none!important}
 .ops-panel,.ops-veil,.ops-cap{transition:none!important}
 }
 `;
