@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PCz+wDgM+F6ESFga4DKWaCdPQPCQ3XV1bi4z+xGm7ag='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TRqlV1qVNtIFCJ/e6pJtA3MNVxteASSYrHzEzUncMuE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://zyoznyebczkdhycdqsgr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="color-scheme" content="light dark">
@@ -70,6 +70,8 @@ a{color:var(--accent)}
 .nav a[aria-current="page"]::before{color:var(--accent)}
 .nav a[hidden], .nav-group[hidden]{display:none}
 .side-foot{margin-top:auto; padding:12px 4px 0; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px}
+.ext{justify-content:space-between; width:100%; min-height:38px; border-radius:12px; text-decoration:none}
+.ext small{font-weight:600; color:var(--faint)}
 .seg{display:flex; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:3px}
 .seg a{flex:1; display:flex; align-items:center; justify-content:center; min-height:34px; padding:0 12px; border-radius:999px; text-decoration:none; color:var(--muted); font-size:13px; font-weight:700; white-space:nowrap}
 .seg a[aria-current="page"]{background:var(--navy); color:var(--on-navy)}
@@ -207,7 +209,6 @@ dl.kv dd{margin:0}
 #watsonGate button{background:var(--navy) !important; color:var(--on-navy) !important}
 
 footer{color:var(--faint); font-size:12px; text-align:center; padding:8px 0 32px}
-body.company .owner-only{display:none !important}
 </style>
 </head>
 <body>
@@ -220,10 +221,7 @@ body.company .owner-only{display:none !important}
   <nav class="nav" id="sectionNav" aria-label="메뉴"></nav>
   <nav id="mobileNav" aria-label="메뉴 (휴대폰)"></nav>
   <div class="side-foot">
-    <nav class="seg" aria-label="화면 고르기">
-      <a href="#" id="toOwner">주인님</a>
-      <a href="#company" id="toCompany">회사용</a>
-    </nav>
+    <a class="btn ext" href="works/" target="_blank" rel="noopener noreferrer" title="외부인에게 보이는 채널을 새 탭으로 엽니다">외부 채널 보기 <small>↗</small></a>
   </div>
 </aside>
 
@@ -304,7 +302,7 @@ const WatsonLock = (() => {
 (() => {
   if (typeof document === 'undefined') return; // node 시험용
   const $ = (sel) => document.querySelector(sel);
-  const state = { data: null, fromFallback: false, view: 'owner', page: 'today', loadedAt: null, closed: new Set(), opened: new WeakMap() };
+  const state = { data: null, fromFallback: false, page: 'today', loadedAt: null, closed: new Set(), opened: new WeakMap() };
 
   // ---------- 작은 도구 ----------
   function h(tag, attrs, ...kids) {
@@ -330,10 +328,9 @@ const WatsonLock = (() => {
     return el;
   }
   const isLocked = (v) => !!(v && typeof v === 'object' && v.locked && v.locked.ct);
-  const isCompany = () => state.view === 'company';
-  const inView = (item) => !isCompany() || (item && item.scope === 'company');
-  // 회사용 화면에서는 잠긴 문구를 아예 그리지 않습니다.
-  const shown = (v) => v != null && v !== '' && !(isCompany() && isLocked(v));
+  // 2026-12-03: '회사용' 화면을 없애고 주인 화면 하나로 합침 → 회사·개인 항목을 모두 보여 줌 (로그인한 주인만)
+  const inView = () => true;
+  const shown = (v) => v != null && v !== '';
 
   function lockIcon() {
     const svg = s('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', class: 'icon' },
@@ -344,7 +341,6 @@ const WatsonLock = (() => {
   // 글자 또는 잠긴 문구를 그립니다.
   function val(v) {
     if (isLocked(v)) {
-      if (isCompany()) return null;
       const t = state.opened.get(v);
       if (t != null) return h('span', { class: 'opened', title: '풀린 문구 (이 화면에서만)' }, t);
       return h('button', { class: 'lock-chip', type: 'button', 'aria-label': '잠긴 문구. 누르면 잠금 풀기 칸이 열립니다', onclick: openPanel }, lockIcon(), '잠긴 문구');
@@ -386,19 +382,10 @@ const WatsonLock = (() => {
         h('h3', null, name, h('span', { class: 'tag' }, (part && part.at) || '')),
         lines.length ? h('ol', null, lines.map((l) => h('li', null, val(l)))) : empty(wait));
     };
-    let slots;
-    if (isCompany()) {
-      slots = h('div', { class: 'slots' }, h('div', { class: 'slot' },
-        h('h3', null, '회사 관련 오늘'),
-        h('ol', null,
-          h('li', null, `회사 일정 ${sched.length}건${sched[0] ? `, 첫 일정 ${sched[0].start} ${sched[0].title}` : ''}`),
-          h('li', null, `회사 할 일 ${tasks.length}건 (지시 대기)`))));
-    } else {
-      slots = h('div', { class: 'slots' },
-        slot('아침 요약', t.morning, '아침에 채워집니다.'),
-        slot('점심 요약', t.noon, '12:00에 채워집니다.'),
-        slot('저녁 정리', t.evening, '22:00에 채워집니다.'));
-    }
+    const slots = h('div', { class: 'slots' },
+      slot('아침 요약', t.morning, '아침에 채워집니다.'),
+      slot('점심 요약', t.noon, '12:00에 채워집니다.'),
+      slot('저녁 정리', t.evening, '22:00에 채워집니다.'));
     const limit = t.alertLimit || 3;
     const alertBox = h('div', { class: 'alerts' },
       h('h3', null, '바로 알림 ', h('span', { class: 'tag count' }, `오늘 ${alerts.length}/${limit}`)),
@@ -480,7 +467,7 @@ const WatsonLock = (() => {
 
   function secPeople(d) {
     const items = (d.people || []).filter(inView);
-    return card('people', '사람', isCompany() ? null : '이름은 공개, 관계 메모와 연락처는 잠금입니다.',
+    return card('people', '사람', '이름은 공개, 관계 메모와 연락처는 잠금입니다.',
       items.length ? h('ul', { class: 'list' }, items.map((p) => h('li', null,
         h('div', { class: 'title' }, p.name, ' ', h('span', { class: 'tag' }, p.group)),
         (shown(p.memo) || shown(p.contact)) ? h('dl', { class: 'kv' },
@@ -581,7 +568,7 @@ const WatsonLock = (() => {
   };
   const vPeople = (id, title, pick) => (d) => {
     const items = (d.people || []).filter(inView).filter(pick);
-    return card(id, title, isCompany() ? null : '이름은 공개, 관계 메모와 연락처는 잠금입니다.',
+    return card(id, title, '이름은 공개, 관계 메모와 연락처는 잠금입니다.',
       items.length ? h('ul', { class: 'list' }, items.map((p) => h('li', null,
         h('div', { class: 'title' }, p.name, ' ', p.group ? h('span', { class: 'tag' }, p.group) : null),
         (shown(p.memo) || shown(p.contact)) ? h('dl', { class: 'kv' },
@@ -638,6 +625,14 @@ const WatsonLock = (() => {
       h('div', { class: 'title' }, a), h('div', { class: 'meta' }, h('span', { class: c === '준비 중' ? 'tag' : 'tag accent' }, c), h('span', null, b))))));
   };
 
+  const vChannel = () => card('channel', '외부 채널 관리', '외부인에게는 상업 결과물만 보입니다. 주인님 화면의 다른 내용은 하나도 나가지 않습니다.',
+    h('div', { class: 'soon' },
+      h('p', null, '외부 채널 주소: ', h('b', null, new URL('works/', location.href).href)),
+      h('p', { class: 'sub' }, '결과물을 올리거나 공개로 바꾸는 일은 왓슨에게 말씀하시면 됩니다. 공개로 바꾸기 전에는 꼭 한 번 여쭙니다.'),
+      h('div', { class: 'meta' },
+        h('a', { class: 'btn primary', href: 'works/', target: '_blank', rel: 'noopener noreferrer' }, '외부 채널 열기 ↗'),
+        h('a', { class: 'btn', href: 'works/?demo=1', target: '_blank', rel: 'noopener noreferrer' }, '예시로 채운 모습 보기 ↗'))));
+
   // ---------- 메뉴: 대분류 > 중분류 > 소분류 (그룹웨어 '업무관리·의사소통' 구성을 참고) ----------
   const all = () => true;
   const isWork = (x) => x.scope === 'company';
@@ -645,98 +640,94 @@ const WatsonLock = (() => {
   const TREE = [
     { id: 'home', name: '홈', mids: [
       { name: '대시보드', leaves: [
-        { id: 'today', name: '오늘 한눈에', fn: secToday, company: true },
-        { id: 'alerts', name: '바로 알림', fn: vAlerts, company: true }] }] },
+        { id: 'today', name: '오늘 한눈에', fn: secToday },
+        { id: 'alerts', name: '바로 알림', fn: vAlerts }] }] },
     { id: 'work', name: '업무관리', mids: [
       { name: '일정관리', leaves: [
-        { id: 'schedule', name: '전체 일정', fn: vSchedule('schedule', '오늘·내일 전체 일정', all), company: true },
-        { id: 'work-schedule', name: '회사 일정', fn: vSchedule('work-schedule', '오늘·내일 회사 일정', isWork), company: true },
-        { id: 'rooms', name: '회의실·자원 예약', fn: vSoon('rooms', '회의실·자원 예약', '광명·화성 회의실 예약 현황을 보여 줄 자리입니다.', '회사 캘린더의 회의실 캘린더를 함께 읽기'), company: true }] },
+        { id: 'schedule', name: '전체 일정', fn: vSchedule('schedule', '오늘·내일 전체 일정', all) },
+        { id: 'work-schedule', name: '회사 일정', fn: vSchedule('work-schedule', '오늘·내일 회사 일정', isWork) },
+        { id: 'rooms', name: '회의실·자원 예약', fn: vSoon('rooms', '회의실·자원 예약', '광명·화성 회의실 예약 현황을 보여 줄 자리입니다.', '회사 캘린더의 회의실 캘린더를 함께 읽기') }] },
       { name: '할일관리', leaves: [
-        { id: 'tasks', name: '전체 할 일', fn: secTasks, company: true },
-        { id: 'work-tasks', name: '회사 할 일', fn: vTasks('work-tasks', '회사 할 일', null, isWork), company: true },
-        { id: 'due-soon', name: '마감 임박', fn: vTasks('due-soon', '마감 임박', '기한이 사흘 안으로 다가왔거나 지난 할 일입니다.', (x) => dueDiff(x) !== null && dueDiff(x) <= 3), company: true },
-        { id: 'no-due', name: '기한 없음', fn: vTasks('no-due', '기한 없는 할 일', null, (x) => !x.due), company: true }] },
+        { id: 'tasks', name: '전체 할 일', fn: secTasks },
+        { id: 'work-tasks', name: '회사 할 일', fn: vTasks('work-tasks', '회사 할 일', null, isWork) },
+        { id: 'due-soon', name: '마감 임박', fn: vTasks('due-soon', '마감 임박', '기한이 사흘 안으로 다가왔거나 지난 할 일입니다.', (x) => dueDiff(x) !== null && dueDiff(x) <= 3) },
+        { id: 'no-due', name: '기한 없음', fn: vTasks('no-due', '기한 없는 할 일', null, (x) => !x.due) }] },
       { name: '회의관리', leaves: [
-        { id: 'meetings', name: '회의 요약', fn: secMeetings, company: true },
-        { id: 'meet-decisions', name: '결정 사항 모음', fn: vMeetDecisions, company: true },
-        { id: 'meet-todos', name: '회의 할 일 모음', fn: vMeetTodos, company: true }] },
+        { id: 'meetings', name: '회의 요약', fn: secMeetings },
+        { id: 'meet-decisions', name: '결정 사항 모음', fn: vMeetDecisions },
+        { id: 'meet-todos', name: '회의 할 일 모음', fn: vMeetTodos }] },
       { name: '생산·공장', leaves: [
-        { id: 'production', name: '생산 현황', fn: vSoon('production', '생산 현황', '회사 BOS의 생산 현황을 왓슨에서 함께 볼 자리입니다. 지금은 BOS로 바로 갑니다.', 'BOS 숫자 연결', 'https://bos.bbodek.com/#status'), company: true },
-        { id: 'handover', name: '교대 인수인계', fn: vSoon('handover', '교대 인수인계', '4개 쉬프트의 인수인계서를 모아 볼 자리입니다.', '인수인계서 양식을 정한 뒤 기록 넣기'), company: true },
-        { id: 'equipment', name: '설비·이슈', fn: vSoon('equipment', '설비·이슈', '설비 이상과 생산 이슈를 모아 볼 자리입니다.', 'BOS 생산 이슈 또는 슬랙 채널 연결'), company: true }] },
+        { id: 'production', name: '생산 현황', fn: vSoon('production', '생산 현황', '회사 BOS의 생산 현황을 왓슨에서 함께 볼 자리입니다. 지금은 BOS로 바로 갑니다.', 'BOS 숫자 연결', 'https://bos.bbodek.com/#status') },
+        { id: 'handover', name: '교대 인수인계', fn: vSoon('handover', '교대 인수인계', '4개 쉬프트의 인수인계서를 모아 볼 자리입니다.', '인수인계서 양식을 정한 뒤 기록 넣기') },
+        { id: 'equipment', name: '설비·이슈', fn: vSoon('equipment', '설비·이슈', '설비 이상과 생산 이슈를 모아 볼 자리입니다.', 'BOS 생산 이슈 또는 슬랙 채널 연결') }] },
       { name: '보고', leaves: [
-        { id: 'daily-report', name: '생산 보고 초안', fn: vSoon('daily-report', '생산 보고 초안', '매일 생산 보고 초안을 왓슨이 써 둘 자리입니다.', 'BOS 숫자 연결 후 자동 초안'), company: true },
-        { id: 'weekly-report', name: '주간 보고', fn: vSoon('weekly-report', '주간 보고', '한 주 요약과 보고를 모아 둘 자리입니다.', '주간 요약 예약 작업 추가'), company: true }] }] },
+        { id: 'daily-report', name: '생산 보고 초안', fn: vSoon('daily-report', '생산 보고 초안', '매일 생산 보고 초안을 왓슨이 써 둘 자리입니다.', 'BOS 숫자 연결 후 자동 초안') },
+        { id: 'weekly-report', name: '주간 보고', fn: vSoon('weekly-report', '주간 보고', '한 주 요약과 보고를 모아 둘 자리입니다.', '주간 요약 예약 작업 추가') }] }] },
     { id: 'comm', name: '커뮤니케이션', mids: [
       { name: '메일', leaves: [
-        { id: 'mail', name: '중요 메일', fn: vSoon('mail', '중요 메일', '중요한 메일만 골라 요약해 둘 자리입니다.', 'Gmail 연결'), company: false },
-        { id: 'drafts', name: '답장 초안', fn: vSoon('drafts', '답장 초안', '왓슨이 써 둔 답장 초안을 모아 둘 자리입니다. 보내기 전에는 꼭 주인님 확인을 받습니다.', 'Gmail 연결'), company: false }] },
+        { id: 'mail', name: '중요 메일', fn: vSoon('mail', '중요 메일', '중요한 메일만 골라 요약해 둘 자리입니다.', 'Gmail 연결') },
+        { id: 'drafts', name: '답장 초안', fn: vSoon('drafts', '답장 초안', '왓슨이 써 둔 답장 초안을 모아 둘 자리입니다. 보내기 전에는 꼭 주인님 확인을 받습니다.', 'Gmail 연결') }] },
       { name: '메신저', leaves: [
-        { id: 'slack', name: '슬랙', fn: vSoon('slack', '슬랙', '주인님을 부른 슬랙 메시지를 모아 둘 자리입니다.', '슬랙 연결'), company: false }] },
+        { id: 'slack', name: '슬랙', fn: vSoon('slack', '슬랙', '주인님을 부른 슬랙 메시지를 모아 둘 자리입니다.', '슬랙 연결') }] },
       { name: '주소록', leaves: [
-        { id: 'people', name: '전체', fn: vPeople('people', '주소록 전체', all), company: true },
-        { id: 'people-work', name: '회사 사람', fn: vPeople('people-work', '회사 사람', isWork), company: true },
-        { id: 'people-life', name: '개인 사람', fn: vPeople('people-life', '개인 사람', isLife), company: false }] }] },
+        { id: 'people', name: '전체', fn: vPeople('people', '주소록 전체', all) },
+        { id: 'people-work', name: '회사 사람', fn: vPeople('people-work', '회사 사람', isWork) },
+        { id: 'people-life', name: '개인 사람', fn: vPeople('people-life', '개인 사람', isLife) }] }] },
     { id: 'life', name: '개인생활', mids: [
       { name: '일정·할 일', leaves: [
-        { id: 'life-schedule', name: '개인 일정', fn: vSchedule('life-schedule', '오늘·내일 개인 일정', isLife), company: false },
-        { id: 'life-tasks', name: '개인 할 일', fn: vTasks('life-tasks', '개인 할 일', null, isLife), company: false }] },
+        { id: 'life-schedule', name: '개인 일정', fn: vSchedule('life-schedule', '오늘·내일 개인 일정', isLife) },
+        { id: 'life-tasks', name: '개인 할 일', fn: vTasks('life-tasks', '개인 할 일', null, isLife) }] },
       { name: '재무', leaves: [
-        { id: 'money', name: '돈 기록', fn: secMoney, company: false }] },
+        { id: 'money', name: '돈 기록', fn: secMoney }] },
       { name: '건강·생활', leaves: [
-        { id: 'health', name: '건강·운동', fn: vSoon('health', '건강·운동', '운동·수면 같은 기록을 모아 둘 자리입니다.', '아이폰 건강 앱 연결 검토'), company: false },
-        { id: 'life-memos', name: '생활 메모', fn: vMemos('life-memos', '생활 메모', (m) => m.category === '생활'), company: false }] }] },
+        { id: 'health', name: '건강·운동', fn: vSoon('health', '건강·운동', '운동·수면 같은 기록을 모아 둘 자리입니다.', '아이폰 건강 앱 연결 검토') },
+        { id: 'life-memos', name: '생활 메모', fn: vMemos('life-memos', '생활 메모', (m) => m.category === '생활') }] }] },
     { id: 'grow', name: '학습·성장', mids: [
       { name: '학교', leaves: [
-        { id: 'classes', name: '수업', fn: vGoals('classes', '수업', (g) => /수업|class|course|강의/i.test(g.kind || '')), company: false }] },
+        { id: 'classes', name: '수업', fn: vGoals('classes', '수업', (g) => /수업|class|course|강의/i.test(g.kind || '')) }] },
       { name: '자격증', leaves: [
-        { id: 'certs', name: '자격증 목표', fn: vGoals('certs', '자격증 목표', (g) => /자격|cert/i.test(g.kind || '')), company: false }] },
+        { id: 'certs', name: '자격증 목표', fn: vGoals('certs', '자격증 목표', (g) => /자격|cert/i.test(g.kind || '')) }] },
       { name: '독서', leaves: [
-        { id: 'books', name: '책', fn: vBooks, company: false }] },
+        { id: 'books', name: '책', fn: vBooks }] },
       { name: '공부 기록', leaves: [
-        { id: 'study-log', name: '공부한 것', fn: vStudyLog, company: false },
-        { id: 'study-memos', name: '공부 메모', fn: vMemos('study-memos', '공부 메모', (m) => m.category === '공부'), company: false },
-        { id: 'study', name: '한눈에 보기', fn: secStudy, company: false }] }] },
+        { id: 'study-log', name: '공부한 것', fn: vStudyLog },
+        { id: 'study-memos', name: '공부 메모', fn: vMemos('study-memos', '공부 메모', (m) => m.category === '공부') },
+        { id: 'study', name: '한눈에 보기', fn: secStudy }] }] },
     { id: 'notes', name: '기록·지식', mids: [
       { name: '메모', leaves: [
-        { id: 'memos', name: '전체 메모', fn: secMemos, company: true },
-        { id: 'work-memos', name: '업무 메모', fn: vMemos('work-memos', '업무 메모', (m) => m.category === '업무'), company: true },
-        { id: 'idea-memos', name: '아이디어 메모', fn: vMemos('idea-memos', '아이디어 메모', (m) => m.category === '아이디어'), company: false }] },
+        { id: 'memos', name: '전체 메모', fn: secMemos },
+        { id: 'work-memos', name: '업무 메모', fn: vMemos('work-memos', '업무 메모', (m) => m.category === '업무') },
+        { id: 'idea-memos', name: '아이디어 메모', fn: vMemos('idea-memos', '아이디어 메모', (m) => m.category === '아이디어') }] },
       { name: '아이디어', leaves: [
-        { id: 'ideas', name: '아이디어 지도', fn: secIdeas, company: true }] }] },
+        { id: 'ideas', name: '아이디어 지도', fn: secIdeas }] }] },
     { id: 'admin', name: '왓슨 관리', mids: [
       { name: '연결', leaves: [
-        { id: 'connections', name: '연결 현황', fn: vConnections, company: false }] },
+        { id: 'connections', name: '연결 현황', fn: vConnections }] },
+      { name: '외부 채널', leaves: [
+        { id: 'channel', name: '외부 채널 관리', fn: vChannel }] },
       { name: '기록 관리', leaves: [
-        { id: 'deleted', name: '지운 것 기록', fn: secDeleted, company: false }] }] }
+        { id: 'deleted', name: '지운 것 기록', fn: secDeleted }] }] }
   ];
   const LEAVES = TREE.flatMap((g) => g.mids.flatMap((m) => m.leaves.map((l) => ({ ...l, group: g, mid: m }))));
 
   // ---------- 그리기 ----------
   function render() {
     const d = state.data;
-    const company = isCompany();
-    document.body.classList.toggle('company', company);
-    $('#viewName').textContent = company ? '회사용 화면' : '주인님 화면';
-    $('#toOwner').toggleAttribute('aria-current', !company); if (!company) $('#toOwner').setAttribute('aria-current', 'page');
-    $('#toCompany').toggleAttribute('aria-current', company); if (company) $('#toCompany').setAttribute('aria-current', 'page');
-    document.title = company ? '왓슨 — 회사용 화면' : '왓슨 — 시험판 v0';
+    document.title = '왓슨 — 주인님 화면';
 
     const banners = $('#banners'); banners.replaceChildren();
     if (d.meta && d.meta.example) banners.append(h('div', { class: 'banner' }, '시험판 v0 · 모든 내용은 예시입니다.'));
-    if (company) banners.append(h('div', { class: 'banner' }, '회사용 화면: 회사 관련 공개 항목만 보입니다.'));
     if (state.fromFallback) banners.append(h('div', { class: 'banner warn' }, 'data.json을 읽지 못해 페이지 안의 기본 예시로 그렸습니다.'));
 
     const app = $('#app'); const nav = $('#sectionNav'); const mob = $('#mobileNav');
     app.replaceChildren(); nav.replaceChildren(); mob.replaceChildren();
-    const visible = LEAVES.filter((l) => !company || l.company);
+    const visible = LEAVES;
     if (!visible.some((l) => l.id === state.page)) state.page = visible[0].id;
     const cur = visible.find((l) => l.id === state.page);
-    const href = (l) => '#' + (company ? 'company/' : '') + l.id;
+    const href = (l) => '#' + l.id;
     const link = (l) => h('a', { href: href(l), 'data-jump': l.id, 'aria-current': l.id === state.page ? 'page' : null }, l.name);
     for (const g of TREE) {
-      const mids = g.mids.map((m) => ({ m, leaves: m.leaves.filter((l) => !company || l.company) })).filter((x) => x.leaves.length);
+      const mids = g.mids.map((m) => ({ m, leaves: m.leaves })).filter((x) => x.leaves.length);
       if (!mids.length) continue;
       const open = !state.closed.has(g.id);
       nav.append(h('div', { class: 'nav-group', 'data-group': g.id },
@@ -762,21 +753,17 @@ const WatsonLock = (() => {
   }
 
   // ---------- 화면 전환 ----------
-  // 주소 끝: (없음)=주인님·오늘 / #<칸> = 주인님 화면의 그 칸 / #company = 회사용·오늘 / #company/<칸>
+  // 주소 끝: (없음)=오늘 / #<칸> = 그 칸. 예전 회사용 주소(#company, #company/<칸>)는 같은 칸으로 엽니다.
   function readView() {
-    const hsh = decodeURIComponent(location.hash.replace(/^#/, ''));
-    if (hsh === '' || hsh === 'owner') return { view: 'owner', page: 'today' };
-    if (hsh === 'company') return { view: 'company', page: 'today' };
-    const m = hsh.match(/^company\/(.+)$/);
-    if (m) return { view: 'company', page: m[1] };
-    if (LEAVES.some((x) => x.id === hsh)) return { view: 'owner', page: hsh };
+    const hsh = decodeURIComponent(location.hash.replace(/^#/, '')).replace(/^company\/?/, '');
+    if (hsh === '' || hsh === 'owner') return { page: 'today' };
+    if (LEAVES.some((x) => x.id === hsh)) return { page: hsh };
     return null;
   }
   function applyHash() {
     const r = readView();
     if (r === null) return;
-    if (r.view !== state.view && r.view === 'company') relock(); // 회사용 화면으로 가면 다시 잠급니다
-    state.view = r.view; state.page = r.page;
+    state.page = r.page;
     const leaf = LEAVES.find((x) => x.id === r.page); if (leaf) state.closed.delete(leaf.group.id); // 고른 메뉴의 대분류는 펼침
     render();
     window.scrollTo(0, 0);
@@ -810,18 +797,11 @@ const WatsonLock = (() => {
     const a = document.querySelector('#sectionNav a:not([hidden])'); if (a) { location.hash = a.getAttribute('href').slice(1); $('#menuSearch').value = ''; }
   });
   $('#refreshBtn').addEventListener('click', () => location.reload());
-  // '주인님' 단추: 주소 끝의 #을 없애고 주인님 화면으로 (pushState는 hashchange를 안 일으켜 직접 부름)
-  $('#toOwner').addEventListener('click', (e) => {
-    e.preventDefault();
-    history.pushState(null, '', location.pathname + location.search);
-    applyHash();
-  });
   window.addEventListener('hashchange', applyHash);
   window.addEventListener('popstate', applyHash);
 
   // ---------- 잠금 풀기 ----------
   function openPanel() {
-    if (isCompany()) return;
     const p = $('#unlockPanel'); p.classList.add('open'); $('#lockBtn').setAttribute('aria-expanded', 'true');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setTimeout(() => $('#pw').focus(), 50);
@@ -876,7 +856,7 @@ const WatsonLock = (() => {
     try { return JSON.parse(document.getElementById('watson-fallback').textContent); } catch { return null; }
   }
   async function start() {
-    { const r0 = readView(); if (r0) { state.view = r0.view; state.page = r0.page; } }
+    { const r0 = readView(); if (r0) state.page = r0.page; }
     let d = null;
     try {
       if (window.WatsonSupabase && window.WATSON_CONFIG && window.WATSON_CONFIG.publishableKey) {
