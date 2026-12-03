@@ -58,7 +58,7 @@
 
   function renderProfile(p, items) {
     const name = (p && p.headline) || '결과물';
-    document.title = p && p.headline ? `${p.headline} — 결과물` : '결과물';
+    document.title = (p && p.headline) || 'Home'; // 탭 제목에 성격을 드러내는 말은 넣지 않음
     $('logoName').textContent = name;
     $('headline').textContent = name;
     $('roleLine').textContent = (p && p.role_line) || '상업 결과물 모음';
