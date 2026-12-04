@@ -632,14 +632,19 @@
   }
   function interpret(raw) {
     const t = norm(raw); if (!t) return null;
-    const tm = window.WatsonTeam && WatsonTeam.interpret(raw); if (tm) return { team: tm }; // 팀원 판 (team.js)
-    for (const c of CMDS) if (c.k.some((k) => t.includes(k))) return { cmd: c };
+    // 팀원 판 (team.js) 1단계: 펼치기·접기·누가 일해·이름 전체/별칭. 별칭만 맞았는데 기존 명령에도 맞으면 기존 명령이 먼저
+    const cmd = CMDS.find((c) => c.k.some((k) => t.includes(k)));
+    const tm = window.WatsonTeam && WatsonTeam.interpret(raw);
+    if (tm && !(tm.by === 'alias' && cmd)) return { team: tm };
+    if (cmd) return { cmd };
     for (const f of FEED_KEYS) if (f.k.some((k) => t.includes(k))) return { feed: f };
     let best = null; for (const e of viewIndex()) if (t.includes(e.k) && (!best || e.k.length > best.len)) best = { id: e.id, name: e.name, len: e.k.length };
     let bp = null; for (const [id, ks] of Object.entries(PANEL_KEYS)) for (const k of ks) if (t.includes(k) && (!bp || k.length > bp.len)) bp = { id, len: k.length };
     if (best && VIEW_TO_PANEL[best.id]) return { panel: VIEW_TO_PANEL[best.id] };
     if (best && (!bp || best.len > bp.len)) return { view: best.id, name: best.name };
     if (bp) return { panel: bp.id };
+    // 팀원 판 2단계: 이름 조각만 맞은 팀원은 다른 말을 모두 찾아본 뒤 맨 마지막에
+    const late = window.WatsonTeam && WatsonTeam.interpretLate(raw); if (late) return { team: late };
     return null;
   }
   function runCommand(alts, byVoice) {

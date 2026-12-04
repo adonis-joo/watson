@@ -37,31 +37,37 @@
   const hhmm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
   const when = (d, now) => (d.toDateString() === now.toDateString() ? hhmm(d) : `${d.getMonth() + 1}/${d.getDate()} ${hhmm(d)}`);
   const span = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 1) return '방금'; if (m < 60) return `${m}분`; const hr = Math.floor(m / 60); return m % 60 ? `${hr}시간 ${m % 60}분` : `${hr}시간`; };
-  const hasBatchim = (w) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
+  // 조사 고르기: 끝의 괄호 부분·기호를 떼고 마지막 한글 글자로 판단 ("비서실장(팀장)" → '장' → 은)
+  const hasBatchim = (w) => {
+    const base = String(w).replace(/\s*[(\[{（][^)\]}）]*[)\]}）]\s*$/, '').replace(/[^\uac00-\ud7a3A-Za-z0-9]+$/, '');
+    const c = base.charCodeAt(base.length - 1);
+    return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+  };
   const eun = (w) => `${w}${hasBatchim(w) ? '은' : '는'}`;
   const eul = (w) => `${w}${hasBatchim(w) ? '을' : '를'}`;
   const norm = (t) => String(t || '').toLowerCase().replace(/[\s.,!?~·・'"“”‘’()\-/]/g, '').replace(/^(왓슨|watson|헤이|야)+/, '');
 
   // ---------- 예시 팀 (시험판에서만: 23명 · 9묶음) ----------
+  // 서버 시드(web_owner.team_status)와 같은 slug·이름 23명 (2026-12-04)
   const ROSTER = [
-    ['비서실', [['chief-of-staff', '비서실장', '주인님 지시를 받아 팀을 나누고 맡기고 검사한 뒤 보고'], ['recorder', '기록원', '업무일지·결정기록 정리']]],
-    ['전략기획실', [['strategist', '전략 담당', '방향과 우선순위 정리'], ['planner', '기획·설계자', '일의 설계서 쓰기']]],
-    ['마케팅팀', [['content-planner', '콘텐츠 기획', '채널 콘텐츠 계획'], ['channel-analyst', '채널 성과', '채널 숫자 읽기'], ['copywriter', '소개 문구', '소개 글 쓰기']]],
-    ['개발팀', [['web-dev', '화면 개발자', '작전실·목록 화면 만들기'], ['server-dev', '서버·저장소 개발자', 'Supabase 표·함수 만들기'], ['integrator', '연결 담당', '앱 연결']]],
-    ['디자인팀', [['designer', '시안 디자이너', '화면 시안 만들기'], ['gemini', 'Gemini', '다른 눈으로 시안 검토'], ['researcher', '조사원', '자료 조사']]],
-    ['생산팀', [['prod-report', '생산 보고', '생산 보고 초안'], ['shift-handover', '교대 인수인계', '교대 인수인계서 초안'], ['prod-plan', '생산 계획', '생산 계획 초안'], ['equipment', '설비 담당', '설비 기록 정리']]],
-    ['품질·보안팀', [['inspector', '검사원', '만든 Claude와 다른 눈으로 검사'], ['security', '보안 담당', '비밀값·공개 범위 점검']]],
-    ['운영팀', [['scheduler', '정기 담당', '예약 작업 돌보기'], ['ops-check', '운영 점검', '배포 뒤 점검']]],
-    ['대기', [['notifier', '알림 담당', '알림 규칙'], ['brain', '두뇌 담당', '기억·판단 보조']]],
+    ['비서실', [['chief', '비서실장(팀장)', '주인님 지시를 받아 팀을 나누고 맡기고 검사한 뒤 보고'], ['recorder', '기록원', '업무일지·결정기록 정리']]],
+    ['전략기획실', [['strategy', '전략 담당', '방향과 우선순위 정리'], ['planner', '기획·설계자', '일의 설계서 쓰기']]],
+    ['마케팅팀', [['content', '콘텐츠 기획', '채널 콘텐츠 계획'], ['channel', '채널 성과 담당', '채널 숫자 읽기'], ['copy', '소개 문구 담당', '소개 글 쓰기']]],
+    ['개발팀', [['dev-screen', '화면 개발자', '작전실·목록 화면 만들기'], ['dev-server', '서버·저장소 개발자', 'Supabase 표·함수 만들기'], ['dev-connect', '연결 담당', '앱 연결']]],
+    ['디자인팀', [['design', '시안 디자이너', '화면 시안 만들기'], ['gemini', 'Gemini 디자이너', '다른 눈으로 시안 검토'], ['research', '조사원', '자료 조사']]],
+    ['생산팀', [['prod-report', '생산 보고 담당', '생산 보고 초안'], ['prod-handover', '교대 인수인계 담당', '교대 인수인계서 초안'], ['prod-plan', '생산 계획 담당', '생산 계획 초안'], ['prod-equip', '설비 담당', '설비 기록 정리']]],
+    ['품질·보안팀', [['qa', '검사원', '만든 Claude와 다른 눈으로 검사'], ['security', '보안 담당', '비밀값·공개 범위 점검']]],
+    ['운영팀', [['ops-cron', '정기 담당', '예약 작업 돌보기'], ['ops-check', '운영 점검', '배포 뒤 점검']]],
+    ['대기', [['alert', '알림 담당', '알림 규칙'], ['brain', '두뇌 담당', '기억·판단 보조']]],
   ];
   function demoTeam(now) {
     const ago = (m) => new Date(now.getTime() - m * 60000).toISOString();
     const set = {
-      'chief-of-staff': { state: 'working', task: '작전실 팀원 판 만들기', stage: '제작', detail: '화면 개발자·서버 개발자에게 나눠 맡김', started_at: ago(48), last_beat: ago(3) },
-      'web-dev': { state: 'working', task: '작전실 팀원 판 만들기', stage: '제작·시험', detail: '왼쪽 판과 팀원 카드', started_at: ago(40), last_beat: ago(2) },
-      designer: { state: 'working', task: '휴대폰 띠 시안 다듬기', stage: '시안', detail: '', started_at: ago(15), last_beat: ago(6) },
-      scheduler: { state: 'working', task: '22:00 저녁 요약 준비', stage: '정기', detail: '', started_at: ago(10), last_beat: ago(4) },
-      'server-dev': { state: 'working', task: '팀원 상태 표 만들기', stage: '배포 확인', detail: 'web_owner.team_status 보기', started_at: ago(70), last_beat: ago(42) },
+      chief: { state: 'working', task: '작전실 팀원 판 만들기', stage: '제작', detail: '화면 개발자·서버 개발자에게 나눠 맡김', started_at: ago(48), last_beat: ago(3) },
+      'dev-screen': { state: 'working', task: '작전실 팀원 판 만들기', stage: '제작·시험', detail: '왼쪽 판과 팀원 카드', started_at: ago(40), last_beat: ago(2) },
+      design: { state: 'working', task: '휴대폰 띠 시안 다듬기', stage: '시안', detail: '', started_at: ago(15), last_beat: ago(6) },
+      'ops-cron': { state: 'working', task: '22:00 저녁 요약 준비', stage: '정기', detail: '', started_at: ago(10), last_beat: ago(4) },
+      'dev-server': { state: 'working', task: '팀원 상태 표 만들기', stage: '배포 확인', detail: 'web_owner.team_status 보기', started_at: ago(70), last_beat: ago(42) },
       gemini: { state: 'waiting', task: '시안 2안 비교', stage: '주인님 결재 대기', detail: '', started_at: ago(30), last_beat: ago(20) },
       planner: { state: 'done', task: '팀원 판 설계서', stage: '끝', detail: '', started_at: ago(120), last_beat: ago(60) },
     };
@@ -224,42 +230,54 @@
 
   // ---------- 말 알아듣기 ----------
   const GENERIC = new Set(['개발자', '담당', '담당자', '팀', '원', '자']);
-  const ALIAS = { 'chief-of-staff': ['실장', '팀장'], gemini: ['제미나이', '제미니', '재미나이'], 'server-dev': ['서버', '저장소'], 'web-dev': ['화면'] };
-  function matchMember(t) {
-    let best = [], top = 0;
+  const ALIAS = { chief: ['실장', '팀장', '비서실장'], 'dev-server': ['서버', '저장소'], 'dev-screen': ['화면'], gemini: ['제미나이', '제미니', '재미나이'] };
+  const INTENT = /(뭐해|뭐하고|뭐하니|뭐하는|뭐함|뭐한|무엇을하|상황|어디까지|진행|하고있|하는중|어때)/;
+  const bare = (name) => name.replace(/\s*[(（][^)）]*[)）]/g, '');
+  // 이름 전체·별칭·slug 로 맞음(exact) / 이름 조각만 맞음(part) 을 나눔
+  function matchMember(t, kind) {
+    let best = [], top = 0, how = '';
     for (const r of rows) {
-      const name = str(r.name), full = norm(name);
-      let score = 0;
-      if (full.length >= 2 && t.includes(full)) score = 10 + full.length;
-      else {
+      const name = str(r.name);
+      let score = 0, by = '';
+      if (kind === 'exact') {
+        const keys = [norm(name), norm(bare(name))].filter((k) => k.length >= 2);
+        const fk = keys.filter((k) => t.includes(k)).sort((a, b) => b.length - a.length)[0];
+        if (fk) { score = 100 + fk.length; by = 'full'; }
+        else {
+          const slug = norm(r.member);
+          if (slug.length >= 3 && t.includes(slug)) { score = 50 + slug.length; by = 'alias'; }
+          for (const a of ALIAS[str(r.member)] || []) if (t.includes(a) && 10 + a.length > score) { score = 10 + a.length; by = 'alias'; }
+        }
+      } else {
         let strong = 0, weak = 0;
-        for (const part of name.split(/[\s·・,/()]+/).map(norm).filter((x) => x.length >= 2)) {
+        for (const part of bare(name).split(/[\s·・,/()]+/).map(norm).filter((x) => x.length >= 2)) {
           if (!t.includes(part)) continue;
           if (GENERIC.has(part)) weak += 0.4; else strong += 1;
         }
-        for (const a of ALIAS[str(r.member)] || []) if (t.includes(a)) strong += 1;
-        const slug = norm(r.member);
-        if (slug.length >= 3 && t.includes(slug)) strong += 2;
-        if (strong) score = strong + weak;
+        if (strong) { score = strong + weak; by = 'part'; }
       }
       if (!score) continue;
-      if (score > top) { top = score; best = [r]; } else if (score === top) best.push(r);
+      if (score > top) { top = score; best = [r]; how = by; } else if (score === top) best.push(r);
     }
-    return best;
+    return { list: best, by: how };
   }
+  const asResult = (m) => (m.list.length === 1 ? { kind: 'member', member: str(m.list[0].member), by: m.by } : m.list.length > 1 ? { kind: 'pick', members: m.list.map((r) => str(r.member)), by: m.by } : null);
+  // 1단계 (map.js 가 다른 말보다 먼저 봄): 펼치기·접기·누가 일해 + 이름 전체·별칭으로 맞은 팀원
   function interpret(raw) {
     const t = norm(raw);
     if (!t) return null;
     const board = /(팀상황|팀원|팀판|irregulars|이레귤러)/.test(t);
     if (board && /(닫|접|치워|숨겨|꺼|내려)/.test(t)) return { kind: 'close' };
     if (/(누가|누구).*(일하|작업|움직)|일하는(사람|팀원|중인)|일하고있는(사람|팀원)/.test(t)) return { kind: 'who' };
-    if (/(뭐해|뭐하고|뭐하니|뭐하는|뭐함|뭐한|무엇을하|상황|어디까지|진행|하고있|하는중|어때)/.test(t)) {
-      const m = matchMember(t);
-      if (m.length === 1) return { kind: 'member', member: str(m[0].member) };
-      if (m.length > 1) return { kind: 'pick', members: m.map((r) => str(r.member)) };
-    }
+    if (INTENT.test(t)) { const r = asResult(matchMember(t, 'exact')); if (r) return r; }
     if (board) return { kind: 'open' };
     return null;
+  }
+  // 2단계 (map.js 가 명령·슬랙/노션·화면·서류를 모두 찾아본 뒤 맨 마지막에): 이름 조각만 맞은 팀원
+  function interpretLate(raw) {
+    const t = norm(raw);
+    if (!t || !INTENT.test(t)) return null;
+    return asResult(matchMember(t, 'part'));
   }
   function run(r) {
     const reply = (t) => { if (hooks && hooks.reply) hooks.reply(t); };
@@ -333,7 +351,7 @@
     return n ? `팀원 ${n}명 일하는 중` : '';
   }
 
-  window.WatsonTeam = { mount, update, layout, interpret, run, coreText, openMember, _rows: () => rows, _source: () => source, _say: (slug) => { const r = find(slug); return r ? say(r) : null; } };
+  window.WatsonTeam = { mount, update, layout, interpret, interpretLate, run, coreText, openMember, _rows: () => rows, _source: () => source, _say: (slug) => { const r = find(slug); return r ? say(r) : null; } };
 
   // ---------- 모양 ----------
   function injectStyle() {
