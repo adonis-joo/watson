@@ -1,6 +1,6 @@
 // 왓슨 수집기 — 15분마다 로그인된 BOS·CMS에서 요약 숫자를 읽어 왓슨(collect-in)으로 보냅니다.
 // 읽기만 합니다. 회사 사이트에 아무것도 쓰거나 바꾸지 않습니다.
-import { VERSION, kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, scrapeFloorPlan, planFor, rollPlan } from './lib.js';
+import { VERSION, kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, scrapeFloorPlan, planFor, rollPlan, FIRST_DATE } from './lib.js';
 
 const BOS = 'https://bos.bbodek.com';
 const CMS = 'https://cms.bbodek.com';
@@ -62,7 +62,7 @@ async function runCollect(why) {
     if (lc) items.push({ kind: 'bos_live', metric_date: today, as_of: asOf, data: live(lc) });
 
     // 전날: 실적·쿼터·이슈를 다시 받음. 계획은 저장해 둔 전날 계획이 있을 때만(없으면 계획을 비워 덮지 않도록 보내지 않음)
-    try {
+    if (yesterday >= FIRST_DATE) try {
       const [yst, yqt, yis] = await Promise.all([
         getJson(`${BOS}/api/production-status?date=${yesterday}`),
         getJson(`${BOS}/api/production-quarters?date=${yesterday}`),

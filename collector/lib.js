@@ -1,7 +1,10 @@
 // 왓슨 수집기 — 순수 함수 모음 (브라우저 확장과 node 시험이 함께 씀)
 // 회사 화면에서 받은 숫자를 '요약 숫자'로만 줄입니다. 사람 이름·이슈 글 내용은 담지 않습니다.
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
+
+// 이 날짜(BOS 생산일)부터만 모음. 그 전 날짜는 보내지 않음(주인님 결정 2026-12-04)
+export const FIRST_DATE = '2026-12-04';
 
 // 한국 날짜 'YYYY-MM-DD'
 export function kstDate(now = new Date(), addDays = 0) {
