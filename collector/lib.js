@@ -1,7 +1,7 @@
 // 왓슨 수집기 — 순수 함수 모음 (브라우저 확장과 node 시험이 함께 씀)
 // 회사 화면에서 받은 숫자를 '요약 숫자'로만 줄입니다. 사람 이름·이슈 글 내용은 담지 않습니다.
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 
 // 한국 날짜 'YYYY-MM-DD'
 export function kstDate(now = new Date(), addDays = 0) {
@@ -20,6 +20,18 @@ export function addDay(date, d) {
   const t = new Date(date + 'T00:00:00Z');
   t.setUTCDate(t.getUTCDate() + d);
   return t.toISOString().slice(0, 10);
+}
+
+// 저장해 둔 계획(현재 plan·직전 planPrev) 중 그 날짜 것을 고름. 없으면 null.
+export function planFor(date, plan, planPrev) {
+  for (const p of [plan, planPrev]) if (p && p.date === date && Array.isArray(p.factories)) return p;
+  return null;
+}
+
+// 계획 화면을 새로 읽었을 때 저장할 값: 날짜가 바뀌었으면 옛 계획을 planPrev 로 넘김
+export function rollPlan(oldPlan, oldPrev, newPlan) {
+  const prev = oldPlan && oldPlan.date !== newPlan.date ? oldPlan : oldPrev || null;
+  return { plan: newPlan, planPrev: prev && prev.date !== newPlan.date ? prev : null };
 }
 
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

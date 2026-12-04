@@ -1,6 +1,6 @@
 // 왓슨 수집기 — 15분마다 로그인된 BOS·CMS에서 요약 숫자를 읽어 왓슨(collect-in)으로 보냅니다.
 // 읽기만 합니다. 회사 사이트에 아무것도 쓰거나 바꾸지 않습니다.
-import { VERSION, kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, scrapeFloorPlan } from './lib.js';
+import { VERSION, kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, scrapeFloorPlan, planFor, rollPlan } from './lib.js';
 
 const BOS = 'https://bos.bbodek.com';
 const CMS = 'https://cms.bbodek.com';
@@ -43,6 +43,7 @@ async function runCollect(why) {
   const asOf = now.toISOString();
   const lc = await getJson(`${BOS}/api/live-count`).catch(() => null);
   const today = prodDate(lc, now), tomorrow = addDay(today, 1); // BOS 생산일 기준
+  const yesterday = addDay(today, -1); // 전날 마감 숫자를 다시 받아 덮음(날짜가 바뀐 뒤 늦게 들어온 실적 반영)
   const items = [];
   const status = { version: VERSION, at: asOf, bos: 'ok', cms: 'ok', note: why };
 
@@ -53,12 +54,25 @@ async function runCollect(why) {
       getJson(`${BOS}/api/production-quarters?date=${today}`),
       getJson(`${BOS}/api/production-issue?date=${today}`),
     ]);
-    const { plan } = await chrome.storage.local.get('plan');
-    const planFactories = plan && plan.date === today ? plan.factories : [];
-    items.push({ kind: 'bos_plan_actual', metric_date: today, as_of: asOf, data: { ...planActual(planFactories, st), plan_read_at: plan && plan.date === today ? plan.at : null } });
+    const { plan, planPrev } = await chrome.storage.local.get(['plan', 'planPrev']);
+    const pToday = planFor(today, plan, planPrev);
+    items.push({ kind: 'bos_plan_actual', metric_date: today, as_of: asOf, data: { ...planActual(pToday ? pToday.factories : [], st), plan_read_at: pToday ? pToday.at : null } });
     items.push({ kind: 'bos_quarters', metric_date: today, as_of: asOf, data: quarters(qt, today) });
     items.push({ kind: 'bos_issues', metric_date: today, as_of: asOf, data: issues(is) });
     if (lc) items.push({ kind: 'bos_live', metric_date: today, as_of: asOf, data: live(lc) });
+
+    // 전날: 실적·쿼터·이슈를 다시 받음. 계획은 저장해 둔 전날 계획이 있을 때만(없으면 계획을 비워 덮지 않도록 보내지 않음)
+    try {
+      const [yst, yqt, yis] = await Promise.all([
+        getJson(`${BOS}/api/production-status?date=${yesterday}`),
+        getJson(`${BOS}/api/production-quarters?date=${yesterday}`),
+        getJson(`${BOS}/api/production-issue?date=${yesterday}`),
+      ]);
+      const pY = planFor(yesterday, plan, planPrev);
+      if (pY) items.push({ kind: 'bos_plan_actual', metric_date: yesterday, as_of: asOf, data: { ...planActual(pY.factories, yst), plan_read_at: pY.at } });
+      items.push({ kind: 'bos_quarters', metric_date: yesterday, as_of: asOf, data: quarters(yqt, yesterday) });
+      items.push({ kind: 'bos_issues', metric_date: yesterday, as_of: asOf, data: issues(yis) });
+    } catch { status.note = `${why} (전날 다시 받기 실패)`; }
   } catch (e) { status.bos = stateOf(e); }
 
   // --- CMS ---
@@ -117,7 +131,10 @@ async function runPlan() {
       } catch { /* 아직 읽는 중 */ }
     }
     const lc = await getJson(`${BOS}/api/live-count`).catch(() => null);
-    if (got && got.factories) await chrome.storage.local.set({ plan: { date: prodDate(lc), at: new Date().toISOString(), factories: got.factories } });
+    if (got && got.factories) {
+      const { plan, planPrev } = await chrome.storage.local.get(['plan', 'planPrev']);
+      await chrome.storage.local.set(rollPlan(plan, planPrev, { date: prodDate(lc), at: new Date().toISOString(), factories: got.factories }));
+    }
   } finally {
     if (win) chrome.windows.remove(win.id).catch(() => {});
     planBusy = false;

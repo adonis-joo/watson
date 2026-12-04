@@ -1,6 +1,6 @@
 // 수집기 요약 함수 시험: node collector/test.mjs
 import assert from 'node:assert/strict';
-import { kstDate, prodDate, addDay, planActual, quarters, issues, live, staff } from './lib.js';
+import { kstDate, prodDate, addDay, planActual, quarters, issues, live, staff, planFor, rollPlan } from './lib.js';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('통과', name); };
@@ -77,6 +77,18 @@ t('CMS 인원: 날짜 거르기·취소 제외·단계', () => {
   assert.equal(r.days[0].stage, '근무 전');
   assert.equal(r.days[1].stage, '뽀득 차례');
   assert.equal(r.days[1].step, '');
+});
+
+t('전날 계획 고르기·넘기기', () => {
+  const p4 = { date: '2026-12-04', at: 'a', factories: [] }, p5 = { date: '2026-12-05', at: 'b', factories: [] };
+  assert.equal(planFor('2026-12-04', p4, null), p4);
+  assert.equal(planFor('2026-12-04', p5, p4), p4);
+  assert.equal(planFor('2026-12-03', p5, p4), null);
+  assert.deepEqual(rollPlan(p4, null, p5), { plan: p5, planPrev: p4 });   // 날짜 바뀜 → 옛 계획 보관
+  const p4b = { ...p4, at: 'c' };
+  assert.deepEqual(rollPlan(p4, null, p4b), { plan: p4b, planPrev: null }); // 같은 날 다시 읽음
+  assert.deepEqual(rollPlan(p5, p4, { ...p5, at: 'd' }), { plan: { ...p5, at: 'd' }, planPrev: p4 }); // 보관본 유지
+  assert.equal(addDay('2026-12-01', -1), '2026-11-30');
 });
 
 console.log(`모두 ${ok}개 통과`);
