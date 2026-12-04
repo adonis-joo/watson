@@ -6,6 +6,7 @@
 // - 아래 명령 칸(글 입력·?·말하기 버튼)은 없앴습니다. 가운데 왓슨을 누르면 듣기 시작합니다. 도움말은 "도움말"이라고 말하면 뜹니다.
 // - 데이터는 index.html 이 넘겨 주는 창구(api)에서만 읽습니다. 이 파일은 바깥으로 아무것도 보내지 않습니다.
 //   (음성 인식은 브라우저 기능입니다. 크롬은 소리를 구글 서버에서 글자로 바꿉니다.)
+// - 왼쪽 'Claude 팀원' 판은 team.js (WatsonTeam) 가 그립니다. 이 파일은 붙이기·자리·말만 넘깁니다 (2026-12-04). 오른쪽은 비워 둡니다.
 // - 외부 라이브러리 없음. 그림은 같은 곳의 221b.jpg 한 장(img-src 'self'). CSP: 이 파일은 script-src 'self' 로 읽히고, 스타일은 <style> 로 넣습니다(style-src 'unsafe-inline').
 (function () {
   'use strict';
@@ -393,6 +394,7 @@
     coreEl.style.transform = `translate(${(cx - 150).toFixed(1)}px, ${(cy - 150).toFixed(1)}px) scale(${(D / 286).toFixed(4)})`;
     for (const p of panels.values()) p.el.style.width = `${tall ? 350 : p.def.w}px`;
     if (focusId) placeFocus(panels.get(focusId));
+    if (window.WatsonTeam) WatsonTeam.layout(coreBox, tall);
   }
 
   // ---------- 서류 앞으로 가져오기 ----------
@@ -440,7 +442,7 @@
     unfocus(true);
     docView = view;
     docEn.textContent = en; docTitle.textContent = title; docPath.textContent = path || '';
-    docMore.hidden = view === 'help';
+    docMore.hidden = view === 'help' || view === 'team';
     docBody.replaceChildren(content);
     docEl.hidden = false; docBody.scrollTop = 0;
     setVeil();
@@ -517,7 +519,11 @@
     listening = on;
     root.classList.toggle('listening', on);
     coreEl.setAttribute('aria-pressed', on ? 'true' : 'false');
-    coreState(on ? '듣고 있습니다…' : '');
+    coreState(on ? '듣고 있습니다…' : teamIdle());
+  }
+  const teamIdle = () => (window.WatsonTeam ? WatsonTeam.coreText() : '');
+  function teamHooks() {
+    return { showDoc: (en, title, path, content) => showDoc(en, title, path, content, 'team'), reply, docOpen: () => !!(docEl && !docEl.hidden), paintCore: () => { if (!listening) coreState(teamIdle()); } };
   }
   function micToggle() { if (listening) stopMic(); else startMic(); }
   function stopMic() { try { if (rec) rec.stop(); } catch { /* 없음 */ } }
@@ -626,6 +632,7 @@
   }
   function interpret(raw) {
     const t = norm(raw); if (!t) return null;
+    const tm = window.WatsonTeam && WatsonTeam.interpret(raw); if (tm) return { team: tm }; // 팀원 판 (team.js)
     for (const c of CMDS) if (c.k.some((k) => t.includes(k))) return { cmd: c };
     for (const f of FEED_KEYS) if (f.k.some((k) => t.includes(k))) return { feed: f };
     let best = null; for (const e of viewIndex()) if (t.includes(e.k) && (!best || e.k.length > best.len)) best = { id: e.id, name: e.name, len: e.k.length };
@@ -640,6 +647,7 @@
     const list = [].concat(alts).filter(Boolean);
     for (const a of list) {
       const r = interpret(a); if (!r) continue;
+      if (r.team) { WatsonTeam.run(r.team); return; }
       if (r.cmd) { r.cmd.run(); return; }
       if (r.panel) { const p = panels.get(r.panel); focusPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
@@ -660,12 +668,14 @@
     const content = h('div', { class: 'ops-help' },
       h('h3', null, '서류 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
       h('h3', null, '슬랙·노션 (최근 10건)'), h('p', null, ex('슬랙 보여 줘'), ex('멘션'), ex('DM'), ex('업무요청'), ex('노션 보여 줘')),
+      h('h3', null, '팀원 (Claude 팀)'), h('p', null, ex('팀 상황'), ex('팀 상황 닫아'), ex('누가 일하고 있어'), ex('서버 개발자 뭐 해'), ex('검사원 뭐 하고 있어'), ex('비서실장 상황')),
       h('h3', null, '목록 화면의 메뉴도 이름으로'), h('p', null, ex('회사 일정'), ex('주소록'), ex('회의 요약'), ex('돈 기록'), ex('지운 것 기록'), ex('연결 현황')),
       h('h3', null, '화면 다루기'), h('p', null, ex('221B'), ex('다 닫아'), ex('잠금 풀어'), ex('목록 화면'), ex('새로고침'), ex('소리 꺼')),
       h('h3', null, '손가락·마우스'),
       h('ul', null,
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
         h('li', null, '서류는 말로 부르면 앞에 뜹니다 · 바깥 누르기 또는 ×: 닫기'),
+        h('li', null, '왼쪽 팀원 판: 이름을 누르면 그 팀원이 하는 일 카드 · 휴대폰은 아래 띠를 누르면 판이 올라옴'),
         h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
         h('li', null, '키보드: 스페이스 = 듣기, Esc = 닫기, Home = 221B')),
       h('p', { class: 'ops-note' }, '음성 인식은 브라우저 기능입니다. 크롬에서는 소리가 구글 서버에서 글자로 바뀝니다.'));
@@ -684,6 +694,7 @@
     veil.addEventListener('click', () => { closeDoc(true); unfocus(); });
     root.append(bg, buildCore(), desk, veil);
     for (const d of DEFS) makePanel(d);
+    if (window.WatsonTeam) WatsonTeam.mount(root, teamHooks());
 
     updEl = h('span', { class: 'ops-upd' }, '최근 업데이트 —');
     exEl = h('span', { class: 'ops-tag ex', hidden: true }, '시험판 · 예시 데이터');
@@ -716,7 +727,8 @@
     if (!built || !api) return;
     const d = api.data();
     for (const p of panels.values()) fill(p);
-    if (docView && docView !== 'help' && !docEl.hidden) { const v = api.renderView(docView); if (v) docBody.replaceChildren(h('div', { class: 'ops-doc' }, v.el)); }
+    if (window.WatsonTeam) WatsonTeam.update(api);
+    if (docView && docView !== 'help' && docView !== 'team' && !docEl.hidden) { const v = api.renderView(docView); if (v) docBody.replaceChildren(h('div', { class: 'ops-doc' }, v.el)); }
     exEl.hidden = !(d && d.meta && d.meta.example);
     lockBtn.hidden = !api.hasLock(); lockBtn.textContent = api.unlocked() ? '다시 잠그기' : '잠금 풀기';
     outBtn.hidden = !api.canLogout();

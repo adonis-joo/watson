@@ -3,6 +3,7 @@
 // - 주인 화면(loadOwner): 비밀번호만 입력 → Supabase 로그인 → web_owner 보기(로그인한 주인만)를 읽습니다.
 //   슬랙·노션(web_owner.slack / web_owner.notion)도 여기서 읽어 data.slack / data.notion 에 넣습니다 (그리기는 feeds.js).
 //   회사 숫자(web_owner.work_metrics, BOS·CMS)는 data.metrics 에 넣습니다 (가공은 metrics.js).
+//   Claude 팀원 상태(web_owner.team_status)는 data.team 에 넣습니다 (그림은 team.js, 2026-12-04).
 // - 공개 보기에는 public 항목만 있습니다. 잠금·비공개·회의·돈·지운 것 메모는 여기로 오지 않습니다.
 // - 설정은 web/config.js 의 window.WATSON_CONFIG = { supabaseUrl, publishableKey } (공개돼도 되는 값만)
 // - 웹 푸시 켜기(enablePush)와 버튼 응답(ack)도 여기 있습니다. 주인 열쇠는 저장하지 않고 한 번만 씁니다.
@@ -187,6 +188,10 @@
     return r.json();
   }
 
+  // Claude 팀원 상태 (2026-12-04): 작전실 왼쪽 팀원 판(team.js)이 씀. 서버 보기 web_owner.team_status
+  const TEAM_QUERY = 'select=member,name,team,team_order,member_order,role,state,task,stage,detail,started_at,last_beat,history,updated_at&order=team_order,member_order&limit=50';
+  let lastToken = null; // 마지막으로 주인 데이터를 읽은 열쇠 (로그인 표 또는 열림 스위치의 공개 열쇠)
+
   async function loadOwnerData(cfg, fetchImpl, token, now = new Date()) {
     const today = kst(now.toISOString()).date;
     const [tasks, events, memos, people, study, ideas, items, links] = await Promise.all([
@@ -208,17 +213,33 @@
     d.meta.source = 'Supabase 주인 화면(web_owner)';
     // 슬랙·노션 (2026-12-03): 못 읽어도 다른 화면은 그대로 → null 로 두면 화면이 '읽지 못함'을 보여 줌
     const soft = (e) => { if (e.status === 401) throw e; return null; };
-    const [slack, notion, metricRows] = await Promise.all([
+    const [slack, notion, metricRows, team] = await Promise.all([
       ownerView(cfg, fetchImpl, token, 'slack', 'select=id,area,kind,channel_id,channel_name,sender_name,preview,posted_at,permalink,thread_ts,updated_at&order=posted_at.desc&limit=200').catch(soft),
       ownerView(cfg, fetchImpl, token, 'notion', 'select=id,area,page_id,title,status,due_date,url,parent_name,role,last_edited_at,updated_at&order=last_edited_at.desc&limit=100').catch(soft),
       // 회사 숫자 BOS·CMS (2026-12-03): 크롬 확장 '왓슨 수집기'가 보낸 것. 최근 21일 중 종류별 최신 + 생산 실적 최근 7일
       //   (가공은 metrics.js 의 WatsonMetrics.fromRows) · 못 읽으면 null → 화면이 '읽지 못함' + 예시 숫자
       ownerView(cfg, fetchImpl, token, 'work_metrics', `select=kind,metric_date,data,as_of,updated_at&metric_date=gte.${addDaysKey(today, -21)}&order=metric_date.desc,as_of.desc&limit=300`).catch(soft),
+      // 팀원 상태 (2026-12-04): 아직 배포 전이거나 권한이 없어도 다른 화면은 그대로 → 어떤 실패든 null (판이 '아직 받지 못했습니다')
+      ownerView(cfg, fetchImpl, token, 'team_status', TEAM_QUERY).catch(() => null),
     ]);
     d.slack = slack;
     d.notion = notion;
     d.metrics = metricRows === null ? null : globalThis.WatsonMetrics ? globalThis.WatsonMetrics.fromRows(metricRows, now) : null;
+    d.team = Array.isArray(team) ? team : null;
+    lastToken = token;
     return d;
+  }
+
+  // 팀원 상태만 다시 읽기 (작전실이 60초마다 부름). 못 읽으면 null — 로그인 칸을 띄우거나 오류를 내지 않음
+  async function loadTeam(cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch && globalThis.fetch.bind(globalThis)) {
+    try {
+      if (!cfg || !cfg.supabaseUrl || !cfg.publishableKey || !fetchImpl || !lastToken) return null;
+      const s = await validSession(cfg, fetchImpl);
+      const token = s ? s.access_token : lastToken === cfg.publishableKey ? cfg.publishableKey : null;
+      if (!token) return null;
+      const rows = await ownerView(cfg, fetchImpl, token, 'team_status', TEAM_QUERY);
+      return Array.isArray(rows) ? rows : null;
+    } catch { return null; }
   }
 
   // 로그인 칸 (페이지 전체를 덮음). 로그인 전에는 페이지 내용이 보이지 않습니다.
@@ -351,5 +372,5 @@
     else globalThis.document.addEventListener('DOMContentLoaded', showGate);
   }
 
-  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack, login, loadOwner, logout };
+  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack, login, loadOwner, logout, loadTeam };
 })();
