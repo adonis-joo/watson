@@ -821,11 +821,15 @@
     try {
       speechSynthesis.cancel();
       if (!koVoice) pickVoice();
-      const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR';
-      if (koVoice) u.voice = koVoice;
-      u.pitch = koMale ? 0.65 : 0.55; // 남자 목소리가 없으면 더 낮춤
-      u.rate = 0.9;
-      speechSynthesis.speak(u);
+      // 크롬 온라인 목소리는 한 번에 15초쯤 넘으면 끊김 → 문장 단위로 나눠 차례로 읽음 (2026-12-07)
+      const parts = String(t).split(/(?<=[^\d\s][.!?。])\s+/); // '1.'·'0.5' 같은 숫자 뒤 점에서는 안 나눔
+      for (const part of parts.map((x) => x.trim()).filter(Boolean)) {
+        const u = new SpeechSynthesisUtterance(part); u.lang = 'ko-KR';
+        if (koVoice) u.voice = koVoice;
+        u.pitch = koMale ? 0.65 : 0.55; // 남자 목소리가 없으면 더 낮춤
+        u.rate = 0.9;
+        speechSynthesis.speak(u);
+      }
     } catch { /* 소리 없이 진행 */ }
   }
   const capSync = () => { if (capEl) capEl.classList.toggle('on', !!(capHeard.textContent || capSaid.textContent)); };
