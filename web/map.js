@@ -738,7 +738,7 @@
     try { r = new SR(); r.lang = 'ko-KR'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 3; } catch { return; }
     wakeRec = r;
     r.onresult = (e) => {
-      if (window.speechSynthesis && speechSynthesis.speaking) return; // 왓슨 자기 목소리는 무시
+      if (isSpeaking()) return; // 왓슨 자기 목소리는 무시
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (!e.results[i].isFinal) continue;
         const alts = Array.from(e.results[i]).map((a) => (a.transcript || '').trim()).filter(Boolean);
@@ -765,7 +765,7 @@
   function stopMic() { try { if (rec) rec.stop(); } catch { /* 없음 */ } }
   function startMic() {
     if (!SR) { micDenied('이 브라우저는 음성 인식을 지원하지 않습니다. '); return; }
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
+    stopSpeech();
     wakeStop();
     try {
       rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
@@ -816,10 +816,39 @@
     koVoice = [...ko].sort((a, b) => score(b) - score(a))[0];
     koMale = isMale(koVoice.name);
   }
+  // 새 목소리(Supertonic 3, 무료·기기 안에서 만듦, 2026-12-07): "새 목소리 켜"로 켬. 기본은 브라우저 목소리.
+  // 모델을 다 받기 전이나 오류가 나면 브라우저 목소리로 읽습니다.
+  let ttsOn = store.get('watson.tts', '') === 'supertonic', ttsVoice = store.get('watson.tts.voice', 'M1'), TTS = null, ttsLoading = null;
+  function ttsLoad(say) {
+    if (TTS && TTS.ready()) return Promise.resolve(TTS);
+    if (!ttsLoading) {
+      let last = -1;
+      ttsLoading = import('./tts/tts.mjs?v=1').then((m) => { TTS = m; return m.load((got, all, what) => {
+        const pct = Math.min(100, Math.floor((got / all) * 100));
+        if (say && pct !== last && (pct % 5 === 0 || pct === 100)) { last = pct; capSaid.textContent = `새 목소리 ${what} ${pct}% (${Math.round(got)}/${all}MB)`; capSync(); }
+      }).then(() => m); });
+      ttsLoading.catch(() => { ttsLoading = null; });
+    }
+    return ttsLoading;
+  }
+  function setTts(on) {
+    ttsOn = on; store.set('watson.tts', on ? 'supertonic' : '');
+    if (!on) { try { if (TTS) TTS.stop(); } catch { /* 없음 */ } return; }
+    ttsLoad(true).then(() => reply(`새 목소리가 준비됐습니다. 지금부터 이 목소리로 말씀드리겠습니다.`))
+      .catch((e) => { reply(`새 목소리를 준비하지 못했습니다. 지금 목소리로 계속합니다. (${(e && e.message) || '알 수 없는 오류'})`); });
+  }
+  function stopSpeech() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ } try { if (TTS) TTS.stop(); } catch { /* 없음 */ } }
+  const isSpeaking = () => (window.speechSynthesis && speechSynthesis.speaking) || !!(TTS && TTS.speaking());
   function speak(t) {
-    if (!voiceOn || !window.speechSynthesis || !t) return;
+    if (!voiceOn || !t) return;
+    if (ttsOn && TTS && TTS.ready()) { stopSpeech(); TTS.speak(t, { voice: ttsVoice }).catch(() => browserSpeak(t)); return; }
+    if (ttsOn && !ttsLoading) ttsLoad(false).catch(() => {}); // 다음 말부터 새 목소리
+    browserSpeak(t);
+  }
+  function browserSpeak(t) {
+    if (!window.speechSynthesis || !t) return;
     try {
-      speechSynthesis.cancel();
+      stopSpeech();
       if (!koVoice) pickVoice();
       // 크롬 온라인 목소리는 한 번에 15초쯤 넘으면 끊김 → 문장 단위로 나눠 차례로 읽음 (2026-12-07)
       const parts = String(t).split(/(?<=[^\d\s][.!?。])\s+/); // '1.'·'0.5' 같은 숫자 뒤 점에서는 안 나눔
@@ -849,6 +878,9 @@
     { k: ['다시잠가', '잠가줘', '잠그'], run: () => { if (api.unlocked()) { api.relock(); reply('다시 잠갔습니다.'); } else reply('이미 잠겨 있습니다.'); } },
     { k: ['새로고침', '다시불러와', '최신으로'], run: () => { reply('새로 불러옵니다.'); setTimeout(() => location.reload(), 500); } },
     { k: ['몇시', '지금시간'], run: () => { const n = new Date(); reply(`지금은 ${n.getHours()}시 ${n.getMinutes()}분입니다.`); } },
+    { k: ['새목소리꺼', '기본목소리', '원래목소리', '예전목소리'], run: () => { setTts(false); reply('원래 목소리로 돌아왔습니다.'); } },
+    { k: ['새목소리', '고급목소리', '슈퍼토닉'], run: () => { if (ttsOn && TTS && TTS.ready()) { reply('이미 새 목소리입니다.'); return; } reply('새 목소리를 준비합니다. 처음 한 번은 약 400MB를 내려받으니 와이파이에서 해 주세요. 받는 동안은 지금 목소리로 말씀드립니다.'); setTts(true); } },
+    { k: ['목소리바꿔', '다른목소리', '목소리변경'], run: () => { if (!ttsOn) { reply('목소리 고르기는 새 목소리에서 됩니다. “새 목소리 켜”라고 해 보세요.'); return; } const V = ['M1', 'M2', 'M3', 'M4', 'M5', 'F1', 'F2', 'F3', 'F4', 'F5']; ttsVoice = V[(V.indexOf(ttsVoice) + 1) % V.length]; store.set('watson.tts.voice', ttsVoice); reply(`${ttsVoice[0] === 'M' ? '남자' : '여자'} 목소리 ${ttsVoice.slice(1)}번입니다.`); } },
     { k: ['소리꺼', '조용히', '음소거'], run: () => { setVoice(false); reply('소리를 껐습니다.', false); } },
     { k: ['소리켜', '말해줘'], run: () => { setVoice(true); reply('소리를 켰습니다.'); } },
     { k: ['호출어꺼', '호출어끄', '부르기꺼'], run: () => { setWake(false); reply('호출어를 껐습니다. 이제 왓슨을 눌러 말씀해 주세요.'); } },
@@ -942,6 +974,7 @@
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
         h('li', null, '“호출어 켜”: 누르지 않아도 “왓슨”이라고 부르면 듣기 시작 (“왓슨, 브리핑해 줘”처럼 한 번에도 됨) · “호출어 꺼”로 끔'),
         h('li', null, '“브리핑해 줘”: 오늘 날짜·아침 요약·바로 알림을 소리로 읽어 드림'),
+        h('li', null, '“새 목소리 켜”: 무료 고급 목소리(기기 안에서 만듦, 처음 한 번 약 400MB 받기) · “목소리 바꿔”: 남자 1~5·여자 1~5 차례로 · “원래 목소리”: 되돌리기'),
         h('li', null, '서류는 평소 숨김 · 말로 부르면 뜹니다 · ×: 닫기 · Esc: 맨 위 서류 닫기'),
         h('li', null, '서류 제목을 끌면 서류 전체, 안의 숫자·그림·목록을 끌면 그것만 옮겨집니다(자리 기억) · “자리 정리”: 처음 자리로'),
         h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
@@ -949,7 +982,7 @@
       h('p', { class: 'ops-note' }, '음성 인식은 브라우저 기능입니다. 크롬에서는 소리가 구글 서버에서 글자로 바뀝니다.'));
     showDoc('HANDBOOK', '쓸 수 있는 말', '', content, 'help');
   }
-  function setVoice(on) { voiceOn = on; store.set('watson.voice', on ? '1' : '0'); voiceBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); voiceBtn.textContent = on ? '소리 켬' : '소리 끔'; if (!on) try { speechSynthesis.cancel(); } catch { /* 없음 */ } }
+  function setVoice(on) { voiceOn = on; store.set('watson.voice', on ? '1' : '0'); voiceBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); voiceBtn.textContent = on ? '소리 켬' : '소리 끔'; if (!on) stopSpeech(); }
 
   // ---------- 틀 만들기 ----------
   function build() {
@@ -1013,11 +1046,12 @@
     refresh();
     layout();
     wakeLater(800);
+    if (ttsOn) ttsLoad(false).catch(() => {}); // 새 목소리를 켜 두셨으면 미리 준비(저장소에 있으면 금방)
   }
   function hide() {
     if (!built) return;
     visible = false; root.hidden = true; stopMic(); wakeStop();
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
+    stopSpeech();
   }
   function update(a) { api = a; if (built) refresh(); }
   window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _run: (t) => runCommand([t], false), _state: () => ({ revenue: !!(REV() && REV().isOpen()), listening, open: openList().map((p) => p.id), board, docView, tall, core: coreBox, pos: Object.fromEntries(openList().map((p) => [p.id, [Math.round(p.x), Math.round(p.y), +p.s.toFixed(3)]])) }) };
