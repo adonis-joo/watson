@@ -55,7 +55,7 @@
 
   // ---------- 상태 ----------
   let api = null, built = false, visible = false;
-  let root, desk, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
+  let root, desk, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, wakeBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
   let vw = 0, vh = 0, tall = false;
   const panels = new Map();
   let zTop = 31, docView = null, board = false, linksEl = null, ringEl = null;
@@ -726,10 +726,47 @@
     coreState(on ? '듣고 있습니다…' : IDLE_STATE);
   }
   function micToggle() { if (listening) stopMic(); else startMic(); }
+  // 호출어 "왓슨" (2026-12-07, 자비스 쇼츠 참고): 켜 두면 누르지 않아도 "왓슨"이라고 부르면 듣기 시작. 기본 끔.
+  // 크롬 음성 인식을 계속 켜 두는 방식이라 켜 있는 동안 마이크 표시가 뜹니다. 화면을 떠나면 멈춥니다.
+  let wakeOn = store.get('watson.wake', '0') === '1', wakeRec = null, wakeTimer = 0, wakeFails = 0;
+  const WAKE_RE = /(왓슨|와트슨|왔슨|왓선|워슨|watson)/i;
+  function wakeStop() { clearTimeout(wakeTimer); const r = wakeRec; wakeRec = null; if (r) { r.onend = null; try { r.abort(); } catch { /* 없음 */ } } }
+  function wakeLater(ms) { clearTimeout(wakeTimer); wakeTimer = setTimeout(wakeStart, ms); }
+  function wakeStart() {
+    if (!wakeOn || !SR || !visible || document.hidden || listening || wakeRec) return;
+    let r;
+    try { r = new SR(); r.lang = 'ko-KR'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 3; } catch { return; }
+    wakeRec = r;
+    r.onresult = (e) => {
+      if (window.speechSynthesis && speechSynthesis.speaking) return; // 왓슨 자기 목소리는 무시
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (!e.results[i].isFinal) continue;
+        const alts = Array.from(e.results[i]).map((a) => (a.transcript || '').trim()).filter(Boolean);
+        const hit = alts.find((a) => WAKE_RE.test(a)); if (!hit) continue;
+        wakeFails = 0; wakeStop();
+        const rest = hit.slice(hit.search(WAKE_RE)).replace(WAKE_RE, '').trim();
+        if (norm(rest)) { caption(hit, ''); runCommand([hit], true); wakeLater(1500); } // "왓슨, 브리핑해 줘" 한 번에
+        else { reply('네, 주인님.', false); startMic(); }
+        return;
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { setWake(false); micDenied('마이크를 쓸 수 없어 호출어를 껐습니다. '); }
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') wakeFails++;
+    };
+    r.onend = () => { if (wakeRec === r) { wakeRec = null; wakeLater(Math.min(30000, 400 * Math.pow(2, wakeFails))); } };
+    try { r.start(); } catch { wakeRec = null; wakeFails++; wakeLater(3000); }
+  }
+  function setWake(on) {
+    wakeOn = on; store.set('watson.wake', on ? '1' : '0');
+    if (wakeBtn) { wakeBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); wakeBtn.textContent = on ? '호출어 켬' : '호출어 끔'; }
+    if (on) { wakeFails = 0; wakeStart(); } else wakeStop();
+  }
   function stopMic() { try { if (rec) rec.stop(); } catch { /* 없음 */ } }
   function startMic() {
     if (!SR) { micDenied('이 브라우저는 음성 인식을 지원하지 않습니다. '); return; }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
+    wakeStop();
     try {
       rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
       rec.onstart = () => { setListening(true); caption('', '말씀하세요…'); };
@@ -756,9 +793,9 @@
         else if (e.error === 'network') caption('', '음성 인식 연결이 끊겼습니다. 잠시 뒤 다시 눌러 주세요.');
         else if (e.error !== 'aborted') caption('', `음성 인식을 하지 못했습니다 (${e.error}).`);
       };
-      rec.onend = () => { setListening(false); if (!handled && lastHeard) { handled = true; caption(lastHeard, ''); runCommand([lastHeard], true); } };
+      rec.onend = () => { setListening(false); if (!handled && lastHeard) { handled = true; caption(lastHeard, ''); runCommand([lastHeard], true); } wakeLater(1500); };
       rec.start();
-    } catch (err) { setListening(false); caption('', '음성 인식을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+    } catch (err) { setListening(false); caption('', '음성 인식을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); wakeLater(3000); }
   }
   function micDenied(why) {
     capHeard.textContent = '';
@@ -810,6 +847,8 @@
     { k: ['몇시', '지금시간'], run: () => { const n = new Date(); reply(`지금은 ${n.getHours()}시 ${n.getMinutes()}분입니다.`); } },
     { k: ['소리꺼', '조용히', '음소거'], run: () => { setVoice(false); reply('소리를 껐습니다.', false); } },
     { k: ['소리켜', '말해줘'], run: () => { setVoice(true); reply('소리를 켰습니다.'); } },
+    { k: ['호출어꺼', '호출어끄', '부르기꺼'], run: () => { setWake(false); reply('호출어를 껐습니다. 이제 왓슨을 눌러 말씀해 주세요.'); } },
+    { k: ['호출어켜', '부르기켜'], run: () => { if (!SR) { reply('이 브라우저는 음성 인식을 지원하지 않습니다.'); return; } setWake(true); reply('호출어를 켰습니다. 왓슨이라고 부르시면 듣겠습니다.'); } },
   ];
   const PANEL_KEYS = {
     schedule: ['일정', '스케줄', '캘린더', '약속', '회중시계', '시계'],
@@ -857,11 +896,25 @@
     for (const a of list) {
       const r = interpret(a); if (!r) continue;
       if (r.cmd) { r.cmd.run(); return; }
-      if (r.panel) { const p = panels.get(r.panel); openPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
+      if (r.panel) { const p = panels.get(r.panel); openPanel(p); if (r.panel === 'brief') reply(briefSpeech()); else reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
       if (r.feed) { openFeed(r.feed); return; }
     }
     reply(`“${list[0] || ''}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice);
+  }
+  // 브리핑 읽어 주기 (2026-12-07, 자비스 쇼츠 참고): 날짜 · 아침 요약 · 바로 알림을 소리로
+  function briefSpeech() {
+    const d = api.data() || {}; const t = d.today || {};
+    const dt = toDate(t.date || todayIso());
+    const out = [`${dt.getMonth() + 1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일 브리핑입니다.`];
+    const lines = ((t.morning && t.morning.lines) || []).slice(0, 5).map((l) => plain(l, '')).filter(Boolean);
+    if (lines.length) out.push(...lines.map((l, i) => `${i + 1}. ${l}`));
+    else out.push(`아침 요약은 ${(t.morning && t.morning.at) || '07:30'}에 채워집니다.`);
+    const alerts = (t.alerts || []).slice(0, t.alertLimit || 3);
+    if (alerts.length) { out.push(`바로 알림 ${alerts.length}건.`); for (const a of alerts) { const x = plain(a.text, ''); if (x) out.push(`${a.at || ''} ${x.replace(/[.。]$/, '')}.`.trim()); } }
+    else out.push('바로 알림은 없습니다.');
+    if (out.some((x) => x.includes('잠긴 문구'))) out.push('잠긴 문구는 잠금을 풀면 읽어 드립니다.');
+    return out.join(' ');
   }
   function openFeed(f) {
     const F = window.WatsonFeeds;
@@ -883,6 +936,8 @@
       h('h3', null, '손가락·마우스'),
       h('ul', null,
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
+        h('li', null, '“호출어 켜”: 누르지 않아도 “왓슨”이라고 부르면 듣기 시작 (“왓슨, 브리핑해 줘”처럼 한 번에도 됨) · “호출어 꺼”로 끔'),
+        h('li', null, '“브리핑해 줘”: 오늘 날짜·아침 요약·바로 알림을 소리로 읽어 드림'),
         h('li', null, '서류는 평소 숨김 · 말로 부르면 뜹니다 · ×: 닫기 · Esc: 맨 위 서류 닫기'),
         h('li', null, '서류 제목을 끌면 서류 전체, 안의 숫자·그림·목록을 끌면 그것만 옮겨집니다(자리 기억) · “자리 정리”: 처음 자리로'),
         h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
@@ -909,12 +964,13 @@
     exEl = h('span', { class: 'ops-tag ex', hidden: true }, '시험판 · 예시 데이터');
     lockBtn = h('button', { class: 'ops-btn', type: 'button', hidden: true, onclick: () => { if (api.unlocked()) { api.relock(); reply('다시 잠갔습니다.', false); } else api.toggleUnlock(); } }, '잠금 풀기');
     voiceBtn = h('button', { class: 'ops-btn', type: 'button', 'aria-pressed': voiceOn ? 'true' : 'false', title: '왓슨이 대답을 소리로 읽을지', onclick: () => setVoice(!voiceOn) }, voiceOn ? '소리 켬' : '소리 끔');
+    wakeBtn = h('button', { class: 'ops-btn', type: 'button', hidden: !SR, 'aria-pressed': wakeOn ? 'true' : 'false', title: '켜 두면 "왓슨"이라고 부를 때 듣기 시작 (마이크가 계속 켜짐)', onclick: () => setWake(!wakeOn) }, wakeOn ? '호출어 켬' : '호출어 끔');
     outBtn = h('button', { class: 'ops-btn', type: 'button', hidden: true, onclick: () => api.logout() }, '나가기');
     homeBtn = h('button', { class: 'ops-btn b221', type: 'button', title: '221B — 처음 모습으로 (Home 키)', onclick: () => reset() }, '221B');
     topHud = h('header', { class: 'ops-top' },
       h('div', { class: 'ops-side l' }, homeBtn, lockBtn, exEl),
       buildClock(),
-      h('div', { class: 'ops-side r' }, updEl, voiceBtn,
+      h('div', { class: 'ops-side r' }, updEl, voiceBtn, wakeBtn,
         h('a', { class: 'ops-btn', href: '#today', title: '메뉴가 있는 기존 화면 (마이크를 쓸 수 없을 때)' }, '목록 화면'), outBtn));
     capHeard = h('span', { class: 'heard' }); capSaid = h('span', { class: 'said' });
     capEl = h('p', { class: 'ops-cap', 'aria-live': 'polite' }, capHeard, capSaid);
@@ -925,7 +981,7 @@
     document.addEventListener('keydown', onKey);
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (visible) layout(); }, 120); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stopMic(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMic(); wakeStop(); } else wakeLater(800); });
     if (window.speechSynthesis) {
       try { pickVoice(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', pickVoice) : (speechSynthesis.onvoiceschanged = pickVoice); } catch { /* 없음 */ }
     }
@@ -952,10 +1008,11 @@
     paintClock(new Date());
     refresh();
     layout();
+    wakeLater(800);
   }
   function hide() {
     if (!built) return;
-    visible = false; root.hidden = true; stopMic();
+    visible = false; root.hidden = true; stopMic(); wakeStop();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
   }
   function update(a) { api = a; if (built) refresh(); }
