@@ -818,7 +818,7 @@
   }
   // 새 목소리(Supertonic 3, 무료·기기 안에서 만듦, 2026-12-07): "새 목소리 켜"로 켬. 기본은 브라우저 목소리.
   // 모델을 다 받기 전이나 오류가 나면 브라우저 목소리로 읽습니다.
-  let ttsOn = store.get('watson.tts', '') === 'supertonic', ttsVoice = store.get('watson.tts.voice', 'M1'), TTS = null, ttsLoading = null;
+  let ttsOn = store.get('watson.tts', '') === 'supertonic', ttsVoice = store.get('watson.tts.voice', 'M2'), TTS = null, ttsLoading = null;
   function ttsLoad(say) {
     if (TTS && TTS.ready()) return Promise.resolve(TTS);
     if (!ttsLoading) {
