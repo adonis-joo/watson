@@ -926,9 +926,11 @@
     if (bp) return { panel: bp.id };
     return null;
   }
-  function runCommand(alts, byVoice) {
+  function runCommand(alts, byVoice, noAI = false) {
     if (!api || !api.data()) { reply('아직 데이터를 불러오는 중입니다.'); return; }
     const list = [].concat(alts).filter(Boolean);
+    // 묻는 말("내일 회의 있어?", "생산 어땠어?")은 낱말 하나로 서류를 띄우지 않고 대화 AI에게 (화면 조작 명령 CMDS 는 그대로 먼저)
+    if (!noAI && list.length && isQuestion(list[0]) && !CMDS.some((c) => c.k.some((k) => norm(list[0]).includes(k)))) { askAI(list[0], byVoice); return; }
     for (const a of list) {
       const r = interpret(a); if (!r) continue;
       if (r.cmd) { r.cmd.run(); return; }
@@ -936,7 +938,29 @@
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
       if (r.feed) { openFeed(r.feed); return; }
     }
-    reply(`“${list[0] || ''}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice);
+    if (noAI) { reply(`“${list[0] || ''}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice); return; }
+    askAI(list[0] || '', byVoice);
+  }
+  // 대화 AI (2026-12-07, 1단계): 정해 둔 말이 아니면 서버(chat)의 AI가 실제 자료(일정·할 일·회사 숫자·슬랙·노션)를 보고 답함.
+  //   AI는 화면 명령을 '정해 둔 말'(AI_ABILITIES·메뉴 이름) 중에서만 고를 수 있음. 보내기·바꾸기는 하지 않음.
+  const AI_ABILITIES = ['상황판 열어 줘', '자리 정리', '수익 보여 줘', '오늘 일정', '할 일', '생산 현황', '설비', '숏폼 채널', '공부', '생각 지도', '브리핑해 줘', '슬랙 보여 줘', '멘션', 'DM', '업무요청', '노션 보여 줘', '다 닫아', '221B', '목록 화면', '새로고침', '도움말'];
+  const QUESTION = /[?？]\s*$|(뭐|뭔|무슨|언제|어디|어때|어땠|왜|어떻게|몇|누구|얼마|있어|없어|했어|됐어|맞아|알려|말해|설명|요약해|어떤가|인가요|나요|까요|니|냐)\s*[.!？?]*\s*$|^(뭐|언제|어디|왜|어떻게|몇|누구|얼마)/;
+  const isQuestion = (t) => !!window.WatsonSupabase && !!window.WatsonSupabase.chat && QUESTION.test(String(t || '').trim());
+  const chatLog = []; let asking = false;
+  async function askAI(text, byVoice) {
+    const W = window.WatsonSupabase;
+    if (!W || !W.chat || !text) { reply(`“${text}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice); return; }
+    if (asking) { reply('앞의 말씀에 답하는 중입니다. 잠시만 기다려 주세요.', false); return; }
+    asking = true; reply('생각 중입니다…', false);
+    const abilities = [...new Set([...AI_ABILITIES, ...((api && api.views ? api.views() : []).map((v) => v.name))])].slice(0, 80);
+    let r;
+    try { r = await W.chat({ text, history: chatLog.slice(-10), abilities }); }
+    catch { r = { ok: false, say: '지금 대화 AI에 닿지 못했습니다. 잠시 뒤 다시 말씀해 주세요.', command: '' }; }
+    finally { asking = false; }
+    if (r.ok) { chatLog.push({ role: 'user', content: text }, { role: 'assistant', content: r.say }); if (chatLog.length > 20) chatLog.splice(0, chatLog.length - 20); }
+    if (r.command) runCommand([r.command], false, true);
+    if (r.command && /브리핑/.test(r.command)) return; // 브리핑은 그 자체를 읽어 드림
+    reply(r.say || '잘 못 알아들었습니다. 다시 한번 말씀해 주시겠습니까?');
   }
   // 브리핑 읽어 주기 (2026-12-07, 자비스 쇼츠 참고): 날짜 · 아침 요약 · 바로 알림을 소리로
   function briefSpeech() {
@@ -974,6 +998,7 @@
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
         h('li', null, '“호출어 켜”: 누르지 않아도 “왓슨”이라고 부르면 듣기 시작 (“왓슨, 브리핑해 줘”처럼 한 번에도 됨) · “호출어 꺼”로 끔'),
         h('li', null, '“브리핑해 줘”: 오늘 날짜·아침 요약·바로 알림을 소리로 읽어 드림'),
+        h('li', null, '궁금한 것은 그냥 물어보세요(“내일 회의 있어?”, “어제 생산 어땠어?”): 대화 AI가 실제 자료를 보고 답함 · 로그인 필요 · 보내기·바꾸기는 하지 않음'),
         h('li', null, '“새 목소리 켜”: 무료 고급 목소리(기기 안에서 만듦, 처음 한 번 약 400MB 받기) · “목소리 바꿔”: 남자 1~5·여자 1~5 차례로 · “원래 목소리”: 되돌리기'),
         h('li', null, '서류는 평소 숨김 · 말로 부르면 뜹니다 · ×: 닫기 · Esc: 맨 위 서류 닫기'),
         h('li', null, '서류 제목을 끌면 서류 전체, 안의 숫자·그림·목록을 끌면 그것만 옮겨집니다(자리 기억) · “자리 정리”: 처음 자리로'),

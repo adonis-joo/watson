@@ -351,5 +351,22 @@
     else globalThis.document.addEventListener('DOMContentLoaded', showGate);
   }
 
-  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack, login, loadOwner, logout };
+  // 대화 AI (2026-12-07): 정해 둔 말로 못 알아들은 말만 서버 chat 함수로 보냄. 주인 로그인 표가 있어야 함.
+  //   body = { text, history:[{role,content}], abilities:[정해 둔 말] } → { ok, say, command }
+  async function chat(body, cfg = globalThis.WATSON_CONFIG, fetchImpl = globalThis.fetch.bind(globalThis)) {
+    if (!cfg || !cfg.supabaseUrl) return { ok: false, say: '서버 설정이 없습니다.', command: '' };
+    const s = await validSession(cfg, fetchImpl);
+    if (!s) return { ok: false, say: '대화는 비밀번호로 로그인한 뒤에 됩니다. “잠금 풀어”라고 해 보세요.', command: '', reason: 'login' };
+    const r = await fetchImpl(`${cfg.supabaseUrl.replace(/\/$/, '')}/functions/v1/chat`, {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: cfg.publishableKey, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) return { ok: false, say: '로그인이 끝났습니다. 다시 로그인해 주세요.', command: '', reason: 'login' };
+    if (!r.ok) return { ok: false, say: '지금 대화 AI가 답하지 못했습니다.', command: '' };
+    return { ok: !!j.ok, say: String(j.say || ''), command: String(j.command || '') };
+  }
+
+  globalThis.WatsonSupabase = { load, toPageData, enablePush, ack, login, loadOwner, logout, chat };
 })();
