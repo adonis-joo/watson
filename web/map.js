@@ -943,7 +943,10 @@
   }
   // 대화 AI (2026-12-07, 1단계): 정해 둔 말이 아니면 서버(chat)의 AI가 실제 자료(일정·할 일·회사 숫자·슬랙·노션)를 보고 답함.
   //   AI는 화면 명령을 '정해 둔 말'(AI_ABILITIES·메뉴 이름) 중에서만 고를 수 있음. 보내기·바꾸기는 하지 않음.
-  const AI_ABILITIES = ['상황판 열어 줘', '자리 정리', '수익 보여 줘', '오늘 일정', '할 일', '생산 현황', '설비', '숏폼 채널', '공부', '생각 지도', '브리핑해 줘', '슬랙 보여 줘', '멘션', 'DM', '업무요청', '노션 보여 줘', '다 닫아', '221B', '목록 화면', '새로고침', '도움말'];
+  const AI_ABILITIES = ['상황판 열어 줘', '자리 정리', '수익 보여 줘', '오늘 일정', '할 일', '생산 현황', '설비', '숏폼 채널', '공부', '생각 지도', '브리핑해 줘', '슬랙 보여 줘', '멘션', 'DM', '업무요청', '노션 보여 줘', '도움말'];
+  // AI가 고른 명령은 '띄우기'만 실행 (목록 화면·새로고침·221B·다 닫아·소리·잠금처럼 화면을 바꾸는 명령은 AI가 못 함 — 12-07 '튕김' 수정)
+  const AI_SAFE_CMD = /상황판|자리정리|수익|브리핑|도움말/;
+  function aiCommandOk(cmd) { const r = interpret(cmd); if (!r) return false; return r.cmd ? AI_SAFE_CMD.test(norm(cmd)) : true; }
   const QUESTION = /[?？]\s*$|(뭐|뭔|무슨|언제|어디|어때|어땠|왜|어떻게|몇|누구|얼마|있어|없어|했어|됐어|맞아|알려|말해|설명|요약해|어떤가|인가요|나요|까요|니|냐)\s*[.!？?]*\s*$|^(뭐|언제|어디|왜|어떻게|몇|누구|얼마)/;
   const isQuestion = (t) => !!window.WatsonSupabase && !!window.WatsonSupabase.chat && QUESTION.test(String(t || '').trim());
   const chatLog = []; let asking = false;
@@ -952,14 +955,15 @@
     if (!W || !W.chat || !text) { reply(`“${text}”은(는) 아직 모르는 말입니다. “도움말”이라고 해 보세요.`, byVoice); return; }
     if (asking) { reply('앞의 말씀에 답하는 중입니다. 잠시만 기다려 주세요.', false); return; }
     asking = true; reply('생각 중입니다…', false);
-    const abilities = [...new Set([...AI_ABILITIES, ...((api && api.views ? api.views() : []).map((v) => v.name))])].slice(0, 80);
+    const abilities = [...new Set([...AI_ABILITIES, ...((api && api.views ? api.views() : []).map((v) => v.name))])].filter(aiCommandOk).slice(0, 80);
     let r;
     try { r = await W.chat({ text, history: chatLog.slice(-10), abilities }); }
     catch { r = { ok: false, say: '지금 대화 AI에 닿지 못했습니다. 잠시 뒤 다시 말씀해 주세요.', command: '' }; }
     finally { asking = false; }
     if (r.ok) { chatLog.push({ role: 'user', content: text }, { role: 'assistant', content: r.say }); if (chatLog.length > 20) chatLog.splice(0, chatLog.length - 20); }
-    if (r.command) runCommand([r.command], false, true);
-    if (r.command && /브리핑/.test(r.command)) return; // 브리핑은 그 자체를 읽어 드림
+    const cmd = r.command && aiCommandOk(r.command) ? r.command : '';
+    if (cmd) runCommand([cmd], false, true);
+    if (cmd && /브리핑/.test(cmd)) return; // 브리핑은 그 자체를 읽어 드림
     reply(r.say || '잘 못 알아들었습니다. 다시 한번 말씀해 주시겠습니까?');
   }
   // 브리핑 읽어 주기 (2026-12-07, 자비스 쇼츠 참고): 날짜 · 아침 요약 · 바로 알림을 소리로
