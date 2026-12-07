@@ -1,7 +1,9 @@
 // 왓슨 작전실 — 주인 화면의 기본 모양 (2026-12-03 9차: 221B 그림 배경)
 // - 배경은 그림 한 장(221b.jpg, 화면을 덮도록 확대)뿐입니다.
 // - 가운데 'Watson' 원(바탕 투명, 화면 높이 53%)만 보입니다.
-// - 서류(생산 현황·일정·할 일 …, 진짜 데이터)는 평소 숨겨 두고, 말로 부르면("생산 현황 보여 줘") 앞에 뜹니다.
+// - 서류(생산 현황·일정·할 일 …, 진짜 데이터)는 평소 숨겨 두고, 말로 부르면("생산 현황 보여 줘") 그 서류 하나가 뜹니다.
+// - v2.9.3 HUD 서류(2026-12-07, Codex 시안 결재): 상자 없이 글자·선만 그림 위에 뜨고, 손가락·마우스로 자유롭게 끌어 옮깁니다(자리 기억).
+//   "상황판 열어 줘"라고 하면 서류 8개가 원 둘레에 한꺼번에 뜨고, 원에서 각 서류로 지시선이 이어집니다.
 // - '눌러서 들어가기' 첫 화면은 없앴습니다. 잠금(비밀번호)을 지나면 바로 이 화면입니다.
 // - 아래 명령 칸(글 입력·?·말하기 버튼)은 없앴습니다. 가운데 왓슨을 누르면 듣기 시작합니다. 도움말은 "도움말"이라고 말하면 뜹니다.
 // - 데이터는 index.html 이 넘겨 주는 창구(api)에서만 읽습니다. 이 파일은 바깥으로 아무것도 보내지 않습니다.
@@ -55,7 +57,7 @@
   let root, desk, veil, coreEl, topHud, clockEl, capEl, capHeard, capSaid, voiceBtn, lockBtn, outBtn, updEl, exEl, homeBtn, docEl, docBody, docTitle, docEn, docPath, docMore;
   let vw = 0, vh = 0, tall = false;
   const panels = new Map();
-  let zTop = 10, focusId = null, docView = null;
+  let zTop = 31, docView = null, board = false, linksEl = null, ringEl = null;
 
   // ---------- 서류(판) 목록 ----------
   // deco: 핀(pin) · 클립(clip) · 테이프(tape) 모양
@@ -349,19 +351,19 @@
   // ---------- 서류(판) 만들기 ----------
   const interactive = (el) => el.closest('button, a, input, select, textarea, summary, label, .ops-lock, .lock-chip, details');
   function makePanel(def) {
-    const el = h('section', { class: 'ops-panel paper' + (def.deco ? ' ' + def.deco : ''), 'data-id': def.id, tabindex: 0, 'aria-labelledby': `opsh-${def.id}`, style: `width:${def.w}px` });
+    const el = h('section', { class: 'ops-panel hud', 'data-id': def.id, tabindex: 0, hidden: true, 'aria-labelledby': `opsh-${def.id}`, title: '끌어서 옮길 수 있습니다' });
     const head = h('header', { class: 'ops-ph' },
       h('span', { class: 'ops-en' }, def.en),
       h('h2', { id: `opsh-${def.id}` }, def.ko),
       def.example ? exTag() : null, // 실제 숫자가 들어오면 fill() 이 숨김
-      h('button', { class: 'ops-x', type: 'button', title: '제자리로 (Esc)', 'aria-label': `${def.ko} 제자리로`, onclick: (e) => { e.stopPropagation(); unfocus(); } }, '×'));
+      h('button', { class: 'ops-x', type: 'button', title: '닫기', 'aria-label': `${def.ko} 닫기`, onclick: (e) => { e.stopPropagation(); closePanel(p); } }, '×'));
     const body = h('div', { class: 'ops-pb' });
     const foot = h('footer', { class: 'ops-pf' }, h('button', { class: 'ops-more', type: 'button', onclick: (e) => { e.stopPropagation(); openDoc(def.view); } }, '자세히 보기 ›'));
     el.append(head, body, foot);
-    const p = { id: def.id, def, el, body };
-    el.style.zIndex = String(2 + panels.size);
-    el.addEventListener('click', (e) => { if (interactive(e.target)) return; if (focusId !== p.id) focusPanel(p); });
-    el.addEventListener('keydown', (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusPanel(p); } });
+    const p = { id: def.id, def, el, body, x: 0, y: 0, s: 1, open: false };
+    el.style.zIndex = '31';
+    enableDrag(p);
+    enableObjDrag(p);
     desk.append(el);
     panels.set(def.id, p);
     return p;
@@ -372,6 +374,7 @@
     let kids;
     try { kids = p.def.build(d); } catch (e) { console.error('ops', p.id, e); kids = [note('이 서류를 그리지 못했습니다.')]; }
     p.body.replaceChildren(...[].concat(kids).filter(Boolean));
+    markObjects(p);
     const tag = p.el.querySelector('.ops-ph .ops-tag.ex');
     if (tag) tag.style.display = (typeof p.def.example === 'function' ? p.def.example(d) : p.def.example) ? '' : 'none';
   }
@@ -391,35 +394,226 @@
     coreBox = { cx, cy, D };
     // 원 그림은 300px 상자(바깥 고리 지름 286px)를 키워서 씀 → 글자·고리 비율 그대로
     coreEl.style.transform = `translate(${(cx - 150).toFixed(1)}px, ${(cy - 150).toFixed(1)}px) scale(${(D / 286).toFixed(4)})`;
-    for (const p of panels.values()) p.el.style.width = `${tall ? 350 : p.def.w}px`;
-    if (focusId) placeFocus(panels.get(focusId));
+    root.classList.toggle('boardcol', board && tall);
+    root.style.setProperty('--deskTop', `${Math.round(clockBottom() + 10)}px`);
+    linksEl.setAttribute('width', vw); linksEl.setAttribute('height', vh);
+    if (board) { if (!tall) arrangeBoard(); } else for (const p of openList()) placeOne(p);
+    drawLinks();
   }
 
-  // ---------- 서류 앞으로 가져오기 ----------
-  function placeFocus(p) {
-    if (!p) return;
-    const w = p.el.offsetWidth || p.def.w, hh = p.el.offsetHeight || 300;
-    const fs = Math.min(tall ? 1.05 : 1.4, (vw - 24) / w, (vh - 90) / hh);
-    p.el.style.setProperty('--fx', `${(vw / 2).toFixed(1)}px`);
-    p.el.style.setProperty('--fy', `${(vh / 2 + (tall ? 0 : 10)).toFixed(1)}px`);
-    p.el.style.setProperty('--fs', Math.max(0.4, fs).toFixed(3));
+  // ---------- 서류 띄우기 · 끌어 옮기기 (v2.9.3 HUD) ----------
+  // 자리 기억: 한 서류씩 따로 · 상황판 따로. 화면 크기가 바뀌어도 맞도록 비율(0~1)로 저장.
+  const POS_KEY = { one: 'watson.hud.pos', board: 'watson.hud.board' };
+  const loadPos = (mode) => { try { return JSON.parse(store.get(POS_KEY[mode], '{}')) || {}; } catch { return {}; } };
+  const savePos = (mode, id, x, y) => { const all = loadPos(mode); all[id] = [+(x / vw).toFixed(4), +(y / vh).toFixed(4)]; store.set(POS_KEY[mode], JSON.stringify(all)); };
+  const SIDE = { production: 'L', schedule: 'L', equipment: 'L', tasks: 'R', brief: 'R', study: 'R', ideas: 'B', channel: 'B' };
+  const openList = () => [...panels.values()].filter((p) => p.open);
+  const boardCol = () => board && tall; // 휴대폰 상황판: 아래로 줄 세움(끌기 없음)
+  function front(p) {
+    zTop += 1;
+    if (zTop > 54) { const list = openList().sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)); zTop = 31; for (const q of list) q.el.style.zIndex = String(++zTop); }
+    p.el.style.zIndex = String(zTop);
   }
-  function focusPanel(p) {
+  function setXY(p, x, y, s) {
+    if (s != null) p.s = s;
+    const w = p.el.offsetWidth * p.s, hh = p.el.offsetHeight * p.s;
+    p.x = clamp(x, 4 - w * 0.6, vw - w * 0.4 - 4);
+    p.y = clamp(y, 4, vh - Math.min(hh, 60));
+    p.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${p.s.toFixed(3)})`;
+  }
+  // 한 서류: 원 옆(왼쪽/오른쪽) 가운데 높이. 휴대폰: 시계 아래 가운데.
+  function placeOne(p) {
+    const saved = loadPos('one')[p.id];
+    const w = p.el.offsetWidth, hh = p.el.offsetHeight;
+    const s = tall ? Math.min(1, (vw - 20) / w) : 1;
+    if (saved) { setXY(p, saved[0] * vw, saved[1] * vh, s); return; }
+    if (tall) { setXY(p, (vw - w * s) / 2, Math.max(clockBottom() + 10, coreBox.cy - (hh * s) / 2), s); return; }
+    const { cx, cy, D } = coreBox, gap = 28, side = SIDE[p.id] === 'R' ? 'R' : SIDE[p.id] === 'L' ? 'L' : (p.id === 'ideas' ? 'L' : 'R');
+    const xs = { L: Math.max(16, cx - D / 2 - gap - w), R: Math.min(vw - w - 16, cx + D / 2 + gap) };
+    const top = clockBottom() + 8, bot = vh - hh - 16, ys = [clamp(cy - hh / 2, top, bot), top, bot];
+    const others = openList().filter((q) => q !== p).map((q) => [q.x, q.y, q.x + q.el.offsetWidth * q.s, q.y + q.el.offsetHeight * q.s]);
+    const free = (x, y) => others.every(([a, b, c, d]) => x + w <= a || x >= c || y + hh <= b || y >= d);
+    const order = side === 'L' ? ['L', 'R'] : ['R', 'L'];
+    for (const sd of order) for (const y of ys) if (free(xs[sd], y)) { setXY(p, xs[sd], y, 1); return; }
+    // 빈자리 찾기: 원과 다른 서류를 피해 화면을 훑음
+    const offCore = (x, y) => { const nx = clamp(cx, x, x + w), ny = clamp(cy, y, y + hh); return Math.hypot(nx - cx, ny - cy) > D / 2 + 8; };
+    for (let y = top; y <= bot; y += 20) for (let x = 16; x <= vw - w - 16; x += 20) if (free(x, y) && offCore(x, y)) { setXY(p, x, y, 1); return; }
+    const n = others.length;
+    setXY(p, side === 'L' ? Math.max(8, xs.L - 30 * n) : Math.min(vw - w - 8, xs.R + 30 * n), Math.min(bot, ys[0] + 30 * n), 1); // 겹쳐 쌓기(끌어서 옮기면 됨)
+  }
+  const clockBottom = () => Math.max(60, clockEl.getBoundingClientRect().bottom || 120);
+  // 상황판: 왼쪽 3 · 오른쪽 3 · 원 아래 2. 화면에 맞게 줄여 넣음.
+  function arrangeBoard() {
+    const saved = loadPos('board');
+    const { cx, cy, D } = coreBox, top = clockBottom() + 10, M = 18, gap = 12;
+    const col = (ids, side) => {
+      const ps = ids.map((id) => panels.get(id));
+      const H = ps.reduce((a, p) => a + p.el.offsetHeight, 0) + gap * (ps.length - 1);
+      const W = Math.max(...ps.map((p) => p.el.offsetWidth));
+      const room = side === 'L' ? cx - D / 2 - M * 2 : vw - (cx + D / 2) - M * 2;
+      const s = clamp(Math.min((vh - top - M) / H, room / W, 1), 0.5, 1);
+      let y = top;
+      for (const p of ps) {
+        const w = p.el.offsetWidth * s, x = side === 'L' ? M : vw - M - w;
+        const sv = saved[p.id];
+        if (sv) setXY(p, sv[0] * vw, sv[1] * vh, s); else setXY(p, x, y, s);
+        y += p.el.offsetHeight * s + gap * s;
+      }
+      return s;
+    };
+    const sL = col(['production', 'schedule', 'equipment'], 'L');
+    const sR = col(['tasks', 'brief', 'study'], 'R');
+    const bot = ['ideas', 'channel'].map((id) => panels.get(id));
+    const y0 = cy + D / 2 + 2, roomH = vh - y0 - 6;
+    const s = clamp(Math.min(roomH / Math.max(...bot.map((p) => p.el.offsetHeight)), 1), 0.45, 1);
+    const [pl, pr] = bot;
+    for (const [p, x] of [[pl, cx - 24 - pl.el.offsetWidth * s], [pr, cx + 24]]) { const sv = saved[p.id]; if (sv) setXY(p, sv[0] * vw, sv[1] * vh, s); else setXY(p, x, y0, s); }
+  }
+  function openPanel(p, quiet) {
     if (!p) return;
     closeDoc(true);
-    if (focusId && focusId !== p.id) { const q = panels.get(focusId); if (q) q.el.classList.remove('focus'); }
-    placeFocus(p);
-    p.el.classList.add('focus');
-    focusId = p.id;
+    if (board && !quiet) { board = false; root.classList.remove('board', 'boardcol'); for (const q of openList()) if (q !== p) shut(q); }
+    p.open = true; p.el.hidden = false; p.el.classList.remove('arrive'); void p.el.offsetWidth; p.el.classList.add('arrive');
+    front(p);
+    if (!quiet) { placeOne(p); drawLinks(); }
     setVeil();
   }
-  function unfocus(keepVeil) {
-    if (focusId) { const q = panels.get(focusId); if (q) q.el.classList.remove('focus'); }
-    focusId = null;
-    if (!keepVeil) setVeil();
+  function shut(p) { p.open = false; p.el.hidden = true; p.el.style.transform = ''; }
+  function closePanel(p) {
+    if (!p || !p.open) return;
+    shut(p);
+    if (!openList().length && board) { board = false; root.classList.remove('board', 'boardcol'); }
+    drawLinks(); setVeil();
+  }
+  function closeAll() { for (const p of panels.values()) shut(p); board = false; root.classList.remove('board', 'boardcol'); drawLinks(); }
+  function topOpen() { return openList().sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex))[0]; }
+  function openBoard() {
+    closeDoc(true);
+    board = true; root.classList.add('board'); root.classList.toggle('boardcol', tall);
+    for (const p of panels.values()) openPanel(p, true);
+    if (!tall) arrangeBoard(); else for (const p of panels.values()) { p.s = 1; p.el.style.transform = ''; }
+    drawLinks(); setVeil();
+    if (tall) desk.scrollTop = 0;
+  }
+  function resetPlaces() {
+    store.set(POS_KEY.one, '{}'); store.set(POS_KEY.board, '{}'); store.set(OBJ_KEY, '{}');
+    for (const p of panels.values()) markObjects(p);
+    if (board) { if (!tall) arrangeBoard(); } else for (const p of openList()) placeOne(p);
+    drawLinks();
+  }
+  // 끌기: 단추·링크가 아닌 곳을 누르고 움직이면 옮김. 6px 넘게 움직여야 끌기로 봄(그냥 누르면 앞으로만).
+  function enableDrag(p) {
+    let st = null;
+    p.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || interactive(e.target) || boardCol()) { if (!boardCol()) front(p); return; }
+      front(p);
+      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: p.x, y: p.y, moved: false };
+    });
+    p.el.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      if (!st.moved) { if (Math.hypot(dx, dy) < 6) return; st.moved = true; try { p.el.setPointerCapture(e.pointerId); } catch { /* 없음 */ } p.el.classList.add('dragging'); }
+      e.preventDefault();
+      setXY(p, st.x + dx, st.y + dy);
+      drawLinks();
+    });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (st.moved) { p.el.classList.remove('dragging'); savePos(board ? 'board' : 'one', p.id, p.x, p.y); }
+      st = null;
+    };
+    p.el.addEventListener('pointerup', end);
+    p.el.addEventListener('pointercancel', end);
+    p.el.addEventListener('keydown', (e) => {
+      if (e.target !== p.el || boardCol()) return;
+      const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!k) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 40 : 12;
+      setXY(p, p.x + k[0] * step, p.y + k[1] * step); drawLinks();
+      savePos(board ? 'board' : 'one', p.id, p.x, p.y);
+    });
+  }
+  // 객체 끌기: 서류 안의 덩어리(큰 숫자·그림·목록 …)를 하나씩 옮김. 제목 줄을 끌면 서류 전체가 옮겨짐.
+  const OBJ_KEY = 'watson.hud.obj';
+  const loadObj = () => { try { return JSON.parse(store.get(OBJ_KEY, '{}')) || {}; } catch { return {}; } };
+  function objects(p) { return [...p.body.querySelectorAll(':scope > :not(.ops-split), :scope > .ops-split > .ops-center, :scope > .ops-split > .ops-grow > *')]; }
+  function markObjects(p) {
+    const saved = (loadObj()[p.id]) || {};
+    objects(p).forEach((el, i) => {
+      el.classList.add('hud-obj'); el.dataset.obj = String(i);
+      const o = saved[i]; el.style.transform = o ? `translate(${o[0]}px, ${o[1]}px)` : '';
+      if (o) { el._dx = o[0]; el._dy = o[1]; } else { el._dx = 0; el._dy = 0; }
+    });
+  }
+  function enableObjDrag(p) {
+    let st = null;
+    p.body.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || interactive(e.target) || boardCol()) return;
+      const el = e.target.closest('.hud-obj'); if (!el || !p.body.contains(el)) return;
+      e.stopPropagation(); front(p);
+      st = { id: e.pointerId, el, sx: e.clientX, sy: e.clientY, dx: el._dx || 0, dy: el._dy || 0, moved: false };
+    });
+    p.body.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const mx = (e.clientX - st.sx) / p.s, my = (e.clientY - st.sy) / p.s;
+      if (!st.moved) { if (Math.hypot(mx, my) < 6) return; st.moved = true; try { p.body.setPointerCapture(e.pointerId); } catch { /* 없음 */ } st.el.classList.add('dragging'); }
+      e.preventDefault(); e.stopPropagation();
+      st.el._dx = Math.round(st.dx + mx); st.el._dy = Math.round(st.dy + my);
+      st.el.style.transform = `translate(${st.el._dx}px, ${st.el._dy}px)`;
+    });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (st.moved) {
+        st.el.classList.remove('dragging');
+        const all = loadObj(); all[p.id] = all[p.id] || {}; all[p.id][st.el.dataset.obj] = [st.el._dx, st.el._dy];
+        store.set(OBJ_KEY, JSON.stringify(all));
+      }
+      st = null;
+    };
+    p.body.addEventListener('pointerup', end);
+    p.body.addEventListener('pointercancel', end);
+  }
+  // 원 → 서류 지시선 (빛이 흐름) + 일정이 떠 있으면 원 바깥 24시간 고리
+  function drawLinks() {
+    if (!linksEl) return;
+    root.classList.toggle('hasopen', openList().length > 0);
+    linksEl.replaceChildren();
+    linksEl.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    const { cx, cy, D } = coreBox, R = D / 2 * 0.99;
+    if (!tall) for (const p of openList()) {
+      const w = p.el.offsetWidth * p.s, hh = p.el.offsetHeight * p.s;
+      const ax = clamp(cx, p.x, p.x + w), ay = clamp(cy, p.y, p.y + hh);
+      const dx = ax - cx, dy = ay - cy, dist = Math.hypot(dx, dy);
+      if (dist < R + 16) continue;
+      const sx = cx + (dx / dist) * R, sy = cy + (dy / dist) * R, L = Math.round(dist - R);
+      linksEl.append(
+        S('line', { x1: sx.toFixed(1), y1: sy.toFixed(1), x2: ax.toFixed(1), y2: ay.toFixed(1), class: 'l-line' }),
+        S('line', { x1: sx.toFixed(1), y1: sy.toFixed(1), x2: ax.toFixed(1), y2: ay.toFixed(1), class: 'l-flow', style: `--L:${L}` }),
+        S('circle', { cx: ax.toFixed(1), cy: ay.toFixed(1), r: 2.6, class: 'l-dot' }));
+    }
+    const sp = panels.get('schedule');
+    if (sp && sp.open && !board && !tall) linksEl.append(scheduleRing(cx, cy, D / 2 * 1.07));
+  }
+  function scheduleRing(cx, cy, R) {
+    const d = api && api.data(), g = S('g', { class: 'l-ring' });
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const ang = (m) => (m / 1440) * Math.PI * 2 - Math.PI / 2, pt = (r, a) => [(cx + Math.cos(a) * r).toFixed(1), (cy + Math.sin(a) * r).toFixed(1)];
+    g.append(S('circle', { cx, cy, r: R.toFixed(1), class: 'lr-base' }));
+    for (let i = 0; i < 96; i++) { const a = ang(i * 15), big = i % 24 === 0, [x1, y1] = pt(R, a), [x2, y2] = pt(R + (big ? 9 : i % 4 === 0 ? 5 : 2.5), a); g.append(S('line', { x1, y1, x2, y2, class: big ? 'lr-t b' : 'lr-t' })); }
+    [['0', 0], ['6', 360], ['12', 720], ['18', 1080]].forEach(([t, m]) => { const [x, y] = pt(R + 22, ang(m)); g.append(S('text', { x, y: (+y + 5).toFixed(1), 'text-anchor': 'middle', class: 'lr-l' }, t)); });
+    for (const e of ((d && d.schedule) || []).filter((x) => x.day === 'today')) {
+      const s0 = hm(e.start); if (s0 == null) continue;
+      let s1 = hm(e.end); if (s1 == null || s1 <= s0) s1 = s0 + 30; s1 = Math.max(s1, s0 + 20);
+      const a0 = ang(s0), a1 = ang(Math.min(s1, 1439)), r = R - 6, [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1);
+      g.append(S('path', { d: `M${x0} ${y0} A${r.toFixed(1)} ${r.toFixed(1)} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}`, class: `lr-ev${e.scope === 'company' ? '' : ' me'}${s1 < nowMin ? ' past' : ''}${e.changed ? ' chg' : ''}` }));
+    }
+    const [hx0, hy0] = pt(R - 16, ang(nowMin)), [hx1, hy1] = pt(R + 12, ang(nowMin));
+    g.append(S('line', { x1: hx0, y1: hy0, x2: hx1, y2: hy1, class: 'lr-now' }), S('circle', { cx: hx1, cy: hy1, r: 3.5, class: 'lr-nowd' }));
+    return g;
   }
   function setVeil() {
-    const on = !!focusId || (docEl && !docEl.hidden);
+    const on = !!(docEl && !docEl.hidden);
     veil.classList.toggle('on', on);
     root.classList.toggle('focused', on);
   }
@@ -437,7 +631,6 @@
     return docEl;
   }
   function showDoc(en, title, path, content, view) {
-    unfocus(true);
     docView = view;
     docEn.textContent = en; docTitle.textContent = title; docPath.textContent = path || '';
     docMore.hidden = view === 'help';
@@ -459,7 +652,7 @@
     return true;
   }
   // 221B: 처음 모습(서류·문서 모두 닫힘)
-  function reset() { closeDoc(true); unfocus(true); setVeil(); }
+  function reset() { closeDoc(true); closeAll(); setVeil(); }
 
   // ---------- 가운데 (왓슨) ----------
   function buildCore() {
@@ -503,7 +696,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (api && api.unlockOpen()) api.closeUnlock();
-      else if (!closeDoc()) unfocus();
+      else if (!closeDoc()) closePanel(topOpen());
       return;
     }
     if (e.key === 'Home') { e.preventDefault(); reset(); return; }
@@ -587,6 +780,8 @@
   const CMDS = [
     { k: ['도움말', '뭐할수', '무엇을할수', '명령어', '사용법', '어떻게써'], run: () => { openHelp(); reply('쓸 수 있는 말을 띄웁니다.'); } },
     { k: ['목록화면', '기본화면', '예전화면', '메뉴화면', '목록으로', '목록보기'], run: () => { reply('목록 화면으로 갑니다.'); setTimeout(() => api.classic(), 350); } },
+    { k: ['상황판', '대시보드', '전체서류', '서류전부', '서류다', '모두띄워', '다띄워', '다보여'], run: () => { openBoard(); reply('상황판을 띄웁니다.'); } },
+    { k: ['자리정리', '자리초기화', '제자리', '원래자리', '위치초기화'], run: () => { resetPlaces(); reply('서류를 처음 자리로 돌렸습니다.'); } },
     { k: ['221b', '이이일비', '이백이십일비', '베이커가', '첫화면', '처음화면', '처음으로', '시작화면', '홈화면', '전체보기', '원래대로', '리셋', '작전실', '다닫아', '모두닫아', '전부닫아', '다치워', '화면정리'], run: () => { reset(); reply('221B로 돌아왔습니다.'); } },
     { k: ['잠금풀', '잠금해제', '풀어줘', '비밀번호'], run: () => { if (!api.hasLock()) reply('잠긴 문구가 없습니다.'); else { api.openUnlock(); reply('비밀번호를 넣어 주세요. 입력은 주인님께서 직접 해 주셔야 합니다.'); } } },
     { k: ['다시잠가', '잠가줘', '잠그'], run: () => { if (api.unlocked()) { api.relock(); reply('다시 잠갔습니다.'); } else reply('이미 잠겨 있습니다.'); } },
@@ -641,7 +836,7 @@
     for (const a of list) {
       const r = interpret(a); if (!r) continue;
       if (r.cmd) { r.cmd.run(); return; }
-      if (r.panel) { const p = panels.get(r.panel); focusPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
+      if (r.panel) { const p = panels.get(r.panel); openPanel(p); reply(`${eul(p.def.ko)} 띄웁니다.`); return; }
       if (r.view) { if (openDoc(r.view)) reply(`${eul(r.name)} 띄웁니다.`); return; }
       if (r.feed) { openFeed(r.feed); return; }
     }
@@ -658,14 +853,16 @@
   function openHelp() {
     const ex = (t) => h('button', { class: 'ops-ex-chip', type: 'button', onclick: (e) => { e.stopPropagation(); caption(t, ''); runCommand([t], false); } }, t);
     const content = h('div', { class: 'ops-help' },
-      h('h3', null, '서류 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
+      h('h3', null, '상황판 (서류 8개 한꺼번에)'), h('p', null, ex('상황판 열어 줘'), ex('자리 정리')),
+      h('h3', null, '서류 하나씩 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
       h('h3', null, '슬랙·노션 (최근 10건)'), h('p', null, ex('슬랙 보여 줘'), ex('멘션'), ex('DM'), ex('업무요청'), ex('노션 보여 줘')),
       h('h3', null, '목록 화면의 메뉴도 이름으로'), h('p', null, ex('회사 일정'), ex('주소록'), ex('회의 요약'), ex('돈 기록'), ex('지운 것 기록'), ex('연결 현황')),
       h('h3', null, '화면 다루기'), h('p', null, ex('221B'), ex('다 닫아'), ex('잠금 풀어'), ex('목록 화면'), ex('새로고침'), ex('소리 꺼')),
       h('h3', null, '손가락·마우스'),
       h('ul', null,
         h('li', null, '가운데 왓슨 누르기: 듣기 시작 · 한 번 더 누르면 멈춤'),
-        h('li', null, '서류는 말로 부르면 앞에 뜹니다 · 바깥 누르기 또는 ×: 닫기'),
+        h('li', null, '서류는 평소 숨김 · 말로 부르면 뜹니다 · ×: 닫기 · Esc: 맨 위 서류 닫기'),
+        h('li', null, '서류 제목을 끌면 서류 전체, 안의 숫자·그림·목록을 끌면 그것만 옮겨집니다(자리 기억) · “자리 정리”: 처음 자리로'),
         h('li', null, '위 왼쪽 “221B”: 처음 모습으로 (열린 서류·문서를 모두 닫음)'),
         h('li', null, '키보드: 스페이스 = 듣기, Esc = 닫기, Home = 221B')),
       h('p', { class: 'ops-note' }, '음성 인식은 브라우저 기능입니다. 크롬에서는 소리가 구글 서버에서 글자로 바뀝니다.'));
@@ -681,8 +878,9 @@
     const bg = h('img', { class: 'ops-bg', src: '221b.jpg', alt: '', 'aria-hidden': 'true', draggable: 'false', decoding: 'async' });
     desk = h('div', { class: 'ops-desk' });
     veil = h('div', { class: 'ops-veil', 'aria-hidden': 'true' });
-    veil.addEventListener('click', () => { closeDoc(true); unfocus(); });
-    root.append(bg, buildCore(), desk, veil);
+    veil.addEventListener('click', () => { closeDoc(); });
+    linksEl = S('svg', { class: 'ops-links', 'aria-hidden': 'true' });
+    root.append(bg, linksEl, buildCore(), desk, veil);
     for (const d of DEFS) makePanel(d);
 
     updEl = h('span', { class: 'ops-upd' }, '최근 업데이트 —');
@@ -738,7 +936,7 @@
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
   }
   function update(a) { api = a; if (built) refresh(); }
-  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _state: () => ({ listening, focusId, docView, tall, core: coreBox }) };
+  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _run: (t) => runCommand([t], false), _state: () => ({ listening, open: openList().map((p) => p.id), board, docView, tall, core: coreBox, pos: Object.fromEntries(openList().map((p) => [p.id, [Math.round(p.x), Math.round(p.y), +p.s.toFixed(3)]])) }) };
 
   // ---------- 모양 ----------
   function injectStyle() {
@@ -757,18 +955,78 @@ background:#0b0c0e}
 /* 서류: 평소 숨김 → 말로 부르면(.focus) 가운데에 뜸 */
 .ops-desk{position:absolute;inset:0;pointer-events:none}
 .ops-panel{box-sizing:border-box;color:var(--parch)}
-.ops-panel.paper,.ops-panel.doc{--parch:#2b2217;--parch2:#4a3e2e;--parch3:#6f6250;--brass:#8a6512;--brass2:#9c7414;--brass-d:rgba(138,101,18,.4);--ox2:#9b2c3a;--verd2:#3f6e4b;
+.ops-panel.doc{--parch:#2b2217;--parch2:#4a3e2e;--parch3:#6f6250;--brass:#8a6512;--brass2:#9c7414;--brass-d:rgba(138,101,18,.4);--ox2:#9b2c3a;--verd2:#3f6e4b;
 padding:18px 20px 14px;border:1px solid rgba(90,70,40,.35);border-radius:2px;color:var(--parch);text-shadow:none;
 background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),radial-gradient(circle at 86% 92%,rgba(120,88,40,.2),rgba(120,88,40,0) 46%),linear-gradient(176deg,#f0e7d0 0%,#e6d9bb 60%,#dccdab 100%);
 box-shadow:0 2px 3px rgba(0,0,0,.35),0 16px 34px rgba(0,0,0,.55)}
-.ops-panel.paper{position:absolute;left:0;top:0;pointer-events:none;visibility:hidden;opacity:0;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) scale(calc(var(--fs,1) * .92));transition:transform .4s cubic-bezier(.2,.75,.2,1),opacity .3s,visibility 0s linear .3s}
-.ops-panel.paper:nth-child(3n){background:radial-gradient(circle at 78% 20%,rgba(120,88,40,0) 19px,rgba(120,88,40,.22) 20px,rgba(120,88,40,.1) 23px,rgba(120,88,40,0) 24px),radial-gradient(circle at 18% 12%,rgba(255,255,255,.38),rgba(255,255,255,0) 42%),linear-gradient(176deg,#efe4c8 0%,#e3d4b1 60%,#d8c7a2 100%)}
-.ops-panel.paper.focus{visibility:visible;opacity:1;pointer-events:auto;transition:transform .4s cubic-bezier(.2,.75,.2,1),opacity .3s,visibility 0s;cursor:default;transform:translate(var(--fx,50vw),var(--fy,50vh)) translate(-50%,-50%) scale(var(--fs,1));z-index:60!important;box-shadow:0 4px 8px rgba(0,0,0,.45),0 40px 90px rgba(0,0,0,.8);-webkit-user-select:text;user-select:text}
-/* 핀 · 클립 · 테이프 */
-.ops-panel.paper::after{content:none;position:absolute;pointer-events:none}
-.ops-panel.paper.pin::after{content:"";top:-9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#f08a90 0,#a3232f 45%,#4b0f16 100%);box-shadow:0 4px 5px rgba(0,0,0,.5)}
-.ops-panel.paper.clip::after{content:"";top:-16px;left:30px;width:14px;height:46px;border:3px solid #b9b3a3;border-radius:9px;box-shadow:inset 0 0 0 3px transparent,1px 2px 2px rgba(0,0,0,.35)}
-.ops-panel.paper.tape::after{content:"";top:-13px;left:50%;width:120px;height:28px;margin-left:-60px;transform:rotate(-4deg);background:rgba(236,226,192,.62);border-left:1px dashed rgba(120,100,60,.35);border-right:1px dashed rgba(120,100,60,.35);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+/* v2.9.3 HUD 서류: 상자 없음 · 글자와 선만 빛남 · 끌어 옮기기 */
+.ops-panel.hud{position:absolute;left:0;top:0;width:340px;padding:4px 8px 6px;transform-origin:0 0;pointer-events:auto;cursor:grab;touch-action:none;background:none;border:0;box-shadow:none;
+text-shadow:0 0 1px rgba(0,0,0,.95),0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.75),0 0 10px rgba(201,162,39,.25)}
+.ops-panel.hud[hidden]{display:none}
+.ops-panel.hud.dragging{cursor:grabbing}
+.ops-panel.hud.dragging .ops-ph h2{color:#fff3cf}
+.ops-panel.hud:focus{outline:none}
+.ops-panel.hud:focus-visible{outline:1px dashed var(--brass-d);outline-offset:6px}
+.ops-panel.hud.arrive{animation:opsFlick .7s ease-out both}
+@keyframes opsFlick{0%{opacity:0}20%{opacity:.8}30%{opacity:.1}50%{opacity:1}60%{opacity:.5}100%{opacity:1}}
+.ops-panel.hud .ops-ph{margin-bottom:10px}
+.ops-panel.hud .ops-ph h2{font-size:24px;font-weight:600}
+.ops-panel.hud .ops-ph .ops-en{white-space:nowrap}
+.ops-panel.hud .g-sub{display:none}
+.ops-panel.hud .k-node text,.ops-panel.hud .k-node.c text{font-size:15px}
+#ops.board:not(.boardcol) .ops-panel.hud .k-node text,#ops.board:not(.boardcol) .ops-panel.hud .k-node.c text{font-size:17px}
+.ops-panel.hud .ops-en{color:var(--brass2);text-shadow:0 0 10px rgba(201,162,39,.7),0 1px 3px #000}
+.ops-panel.hud .ops-x{color:var(--parch2);font-size:22px}
+.ops-panel.hud .ops-split{flex-direction:column;align-items:stretch;gap:6px}
+.ops-panel.hud .ops-tag,.ops-panel.hud .ops-note,.ops-panel.hud .ops-cap2,.ops-panel.hud .ops-stats span,.ops-panel.hud .ops-goal,.ops-panel.hud .ops-lock,.ops-panel.hud .hb-n{font-size:12px}
+.ops-panel.hud .ops-note,.ops-panel.hud .ops-cap2,.ops-panel.hud .ops-stats span{color:var(--parch2)}
+.ops-panel.hud .hb-b{height:4px;background:none;border-bottom:1px solid rgba(201,162,39,.3)}
+.ops-panel.hud .hb-b i{background:linear-gradient(90deg,rgba(201,162,39,.15),var(--brass2));box-shadow:0 0 8px rgba(201,162,39,.8)}
+.ops-panel.hud .g-bg{stroke-width:5;stroke-opacity:.16}
+.ops-panel.hud .g-fg{stroke-width:5;filter:drop-shadow(0 0 4px rgba(201,162,39,.95))}
+.ops-panel.hud .r-lab,.ops-panel.hud .d-cap,.ops-panel.hud .d-lab{font-size:12px}
+.ops-panel.hud .ops-dial,.ops-panel.hud .ops-radar{width:224px;height:224px}
+.ops-panel.hud .ops-big{color:#fff3cf;text-shadow:0 0 18px rgba(201,162,39,.6),0 2px 4px #000}
+.ops-panel.hud .ops-stats b{text-shadow:0 0 16px rgba(201,162,39,.5),0 2px 4px #000}
+.ops-panel.hud .c-lab{font-size:12.5px}
+.ops-panel.hud .c-bar{fill-opacity:.12;stroke:var(--brass);stroke-width:1}
+.ops-panel.hud .s-line{filter:drop-shadow(0 0 4px rgba(201,162,39,.95))}
+/* 상황판: 원 → 서류 지시선 */
+.ops-links{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+.l-line{stroke:var(--brass);stroke-opacity:.45;stroke-width:1}
+.l-flow{stroke:var(--brass2);stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 calc(var(--L) * 1px);filter:drop-shadow(0 0 3px var(--brass));animation:opsFlow 3.6s linear infinite;opacity:.85}
+@keyframes opsFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:calc(var(--L) * -1px)}}
+.l-dot{fill:var(--brass2);filter:drop-shadow(0 0 3px var(--brass))}
+.lr-base{fill:none;stroke:var(--brass);stroke-opacity:.25;stroke-width:.8}
+.lr-t{stroke:var(--brass);stroke-opacity:.45;stroke-width:1}
+.lr-t.b{stroke-opacity:1;stroke-width:2}
+.lr-l{fill:var(--parch2);font-size:15px;font-weight:600}
+.lr-ev{fill:none;stroke-width:7;stroke:var(--brass);filter:drop-shadow(0 0 4px rgba(201,162,39,.9))}
+.lr-ev.me{stroke:#FFF1C9}
+.lr-ev.chg{stroke:var(--ox2)}
+.lr-ev.past{stroke-opacity:.3;filter:none}
+.lr-now{stroke:var(--ox2);stroke-width:2.2;stroke-linecap:round}
+.lr-nowd{fill:var(--ox2)}
+/* 상황판(PC): 8개가 한 화면에 들어가도록 서류마다 핵심만 (자세한 것은 하나씩 띄우거나 '자세히 보기') */
+#ops.board:not(.boardcol) .ops-panel.hud{width:300px}
+#ops.board:not(.boardcol) .ops-panel.hud :is(.ops-dial,.ops-radar,.ops-note,.ops-cols,.ops-sub:not(.first),.ops-pf){display:none}
+#ops.board:not(.boardcol) .ops-panel.hud :is(.ops-list,.ops-hbars,.ops-plants,.ops-brief) li:nth-child(n+4){display:none}
+#ops.board:not(.boardcol) .ops-panel.hud[data-id="ideas"] .ops-list,#ops.board:not(.boardcol) .ops-panel.hud[data-id="channel"] .ops-hbars{display:none}
+#ops.board:not(.boardcol) .ops-panel.hud .ops-ph{flex-wrap:nowrap;margin-bottom:6px}
+#ops.board:not(.boardcol) .ops-panel.hud .ops-ph h2{font-size:20px;white-space:nowrap}
+/* 휴대폰 상황판: 서류를 아래로 줄 세움 (끌기 없음) */
+#ops.boardcol .ops-desk{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(var(--deskTop,150px)) 12px 90px;display:flex;flex-direction:column;gap:22px;z-index:31}
+#ops.boardcol .ops-panel.hud{position:relative;transform:none!important;width:auto;max-width:420px;margin:0 auto;cursor:default;touch-action:pan-y}
+#ops.boardcol .ops-core{opacity:.25;pointer-events:none}
+#ops.tall.hasopen .ops-core{opacity:.22}
+/* 일정 하나만 띄우면 24시간 시계는 원 바깥 고리로 (서류 안 작은 시계는 숨김) */
+#ops:not(.tall):not(.board) .ops-panel.hud[data-id="schedule"] .ops-center{display:none}
+.ops-core{transition:opacity .3s}
+/* 서류 안 객체(숫자·그림·목록)도 하나씩 끌어 옮김 */
+.ops-panel.hud .hud-obj{cursor:grab;touch-action:none}
+.ops-panel.hud .hud-obj.dragging{cursor:grabbing;outline:1px dashed rgba(224,190,87,.45);outline-offset:4px}
+.ops-panel.hud .ops-ph{cursor:move}
+#ops.boardcol .ops-panel.hud .hud-obj{transform:none!important;cursor:default;touch-action:pan-y}
 /* 가리개 (서류·문서가 떠 있을 때만) */
 .ops-veil{position:absolute;inset:0;z-index:55;background:rgba(5,6,9,.55);opacity:0;pointer-events:none;transition:opacity .35s}
 .ops-veil.on{opacity:1;pointer-events:auto}
@@ -923,8 +1181,7 @@ box-shadow:0 2px 3px rgba(0,0,0,.35),0 16px 34px rgba(0,0,0,.55)}
 .ops-panel.doc .ops-ph{flex:none}
 .ops-scroll{max-height:calc(100vh - 190px);overflow:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--brass-d) transparent}
 .ops-doc{--bg:transparent;--surface:transparent;--card:transparent;--line:rgba(90,70,40,.18);--line-strong:rgba(90,70,40,.3);--text:#2b2217;--muted:#4a3e2e;--faint:#6f6250;--accent:#8a6512;--accent-soft:rgba(138,101,18,.12);--accent-line:transparent;--on-accent:#f3ead6;--navy:#2b2217;--on-navy:#f3ead6;--warn:#9b2c3a;--warn-soft:rgba(155,44,58,.12);--ok:#3f6e4b;--ok-soft:rgba(63,110,75,.14);--item:transparent;--shadow:none;--viz-1:#8a6512;--viz-mute:#c9b27a;--viz-track:rgba(138,101,18,.16);--viz-grid:rgba(43,34,23,.12);--viz-axis:rgba(43,34,23,.3);color:var(--text);font-size:14px}
-.ops-panel.paper .ops-stats b{text-shadow:none}
-.ops-panel.paper .ops-x:hover,.ops-panel.doc .ops-x:hover{color:var(--parch);text-shadow:none}
+.ops-panel.doc .ops-x:hover{color:var(--parch);text-shadow:none}
 .ops-panel .ops-ex-chip{background:rgba(138,101,18,.12)}
 .ops-panel .ops-ex-chip:hover{background:rgba(138,101,18,.24);color:var(--parch)}
 .ops-lock{display:inline-flex;align-items:center;min-height:22px;padding:0;border:0;background:none;color:var(--brass);font:600 11.5px/1 Arial,"Helvetica Neue",Helvetica,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
@@ -958,6 +1215,8 @@ body.mode-map #unlockPanel.open{border:0;background:rgba(10,12,16,.94);box-shado
 @media (prefers-reduced-motion: reduce){
 .ops-core>svg,.ops-core::before,.r-sweep,.r-pulse,.c-pulse{animation:none!important}
 .ops-panel,.ops-veil,.ops-cap{transition:none!important}
+.ops-panel.hud.arrive,.l-flow{animation:none!important}
+.l-flow{display:none}
 }
 `;
     document.head.append(h('style', { id: 'ops-style' }, css));
