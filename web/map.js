@@ -732,14 +732,21 @@
     try {
       rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
       rec.onstart = () => { setListening(true); caption('', '말씀하세요…'); };
+      let lastHeard = '', handled = false;
       rec.onresult = (e) => {
         let interim = '', fin = null;
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) fin = Array.from(r).map((a) => a.transcript); else interim += r[0].transcript;
+          if (r.isFinal) fin = Array.from(r).map((a) => (a.transcript || '').trim()).filter(Boolean); else interim += r[0].transcript;
         }
-        if (interim) caption(interim, '');
-        if (fin) { caption(fin[0], ''); runCommand(fin, true); }
+        if (interim.trim()) { lastHeard = interim.trim(); caption(lastHeard, ''); }
+        if (fin) {
+          // 일부 브라우저(엣지 등)는 마지막 결과를 빈 글자로 줌 → 듣는 중에 받은 글자로 대신함
+          if (!fin.length && lastHeard) fin = [lastHeard];
+          handled = true;
+          if (!fin.length) { caption('', '말소리를 글자로 받지 못했습니다. 크롬에서 마이크를 확인하고 다시 말씀해 주세요.'); return; }
+          caption(fin[0], ''); runCommand(fin, true);
+        }
       };
       rec.onerror = (e) => {
         setListening(false);
@@ -748,7 +755,7 @@
         else if (e.error === 'network') caption('', '음성 인식 연결이 끊겼습니다. 잠시 뒤 다시 눌러 주세요.');
         else if (e.error !== 'aborted') caption('', `음성 인식을 하지 못했습니다 (${e.error}).`);
       };
-      rec.onend = () => setListening(false);
+      rec.onend = () => { setListening(false); if (!handled && lastHeard) { handled = true; caption(lastHeard, ''); runCommand([lastHeard], true); } };
       rec.start();
     } catch (err) { setListening(false); caption('', '음성 인식을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
   }
