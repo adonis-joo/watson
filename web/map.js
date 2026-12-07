@@ -399,6 +399,7 @@
     linksEl.setAttribute('width', vw); linksEl.setAttribute('height', vh);
     if (board) { if (!tall) arrangeBoard(); } else for (const p of openList()) placeOne(p);
     drawLinks();
+    if (REV()) REV().layout();
   }
 
   // ---------- 서류 띄우기 · 끌어 옮기기 (v2.9.3 HUD) ----------
@@ -473,6 +474,7 @@
     if (!p) return;
     closeDoc(true);
     if (board && !quiet) { board = false; root.classList.remove('board', 'boardcol'); for (const q of openList()) if (q !== p) shut(q); }
+    if (!quiet) revClose();
     p.open = true; p.el.hidden = false; p.el.classList.remove('arrive'); void p.el.offsetWidth; p.el.classList.add('arrive');
     front(p);
     if (!quiet) { placeOne(p); drawLinks(); }
@@ -489,6 +491,7 @@
   function topOpen() { return openList().sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex))[0]; }
   function openBoard() {
     closeDoc(true);
+    revClose();
     board = true; root.classList.add('board'); root.classList.toggle('boardcol', tall);
     for (const p of panels.values()) openPanel(p, true);
     if (!tall) arrangeBoard(); else for (const p of panels.values()) { p.s = 1; p.el.style.transform = ''; }
@@ -497,6 +500,7 @@
   }
   function resetPlaces() {
     store.set(POS_KEY.one, '{}'); store.set(POS_KEY.board, '{}'); store.set(OBJ_KEY, '{}');
+    if (REV()) REV().resetPlaces();
     for (const p of panels.values()) markObjects(p);
     if (board) { if (!tall) arrangeBoard(); } else for (const p of openList()) placeOne(p);
     drawLinks();
@@ -652,7 +656,15 @@
     return true;
   }
   // 221B: 처음 모습(서류·문서 모두 닫힘)
-  function reset() { closeDoc(true); closeAll(); setVeil(); }
+  function reset() { closeDoc(true); closeAll(); revClose(); setVeil(); }
+  // 상업 자동화 수익 궤도 (revenue.js): 평소 숨김, 말로 부름. 서류·상황판을 띄우면 닫힘.
+  const REV = () => window.WatsonRevenue || null;
+  function revClose() { const R = REV(); return R ? R.close() : false; }
+  function openRevenue() {
+    const R = REV(); if (!R) { reply('수익 궤도는 아직 띄울 수 없습니다.'); return; }
+    closeDoc(true); closeAll(); R.open(); setVeil();
+    reply('수익 궤도를 띄웁니다. 숫자는 아직 예시입니다.');
+  }
 
   // ---------- 가운데 (왓슨) ----------
   function buildCore() {
@@ -696,7 +708,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (api && api.unlockOpen()) api.closeUnlock();
-      else if (!closeDoc()) closePanel(topOpen());
+      else if (!closeDoc()) { const t = topOpen(); if (t) closePanel(t); else revClose(); }
       return;
     }
     if (e.key === 'Home') { e.preventDefault(); reset(); return; }
@@ -781,6 +793,7 @@
     { k: ['도움말', '뭐할수', '무엇을할수', '명령어', '사용법', '어떻게써'], run: () => { openHelp(); reply('쓸 수 있는 말을 띄웁니다.'); } },
     { k: ['목록화면', '기본화면', '예전화면', '메뉴화면', '목록으로', '목록보기'], run: () => { reply('목록 화면으로 갑니다.'); setTimeout(() => api.classic(), 350); } },
     { k: ['상황판', '대시보드', '전체서류', '서류전부', '서류다', '모두띄워', '다띄워', '다보여'], run: () => { openBoard(); reply('상황판을 띄웁니다.'); } },
+    { k: ['수익', '상업자동화', '자동화성과', '매출'], run: () => openRevenue() },
     { k: ['자리정리', '자리초기화', '제자리', '원래자리', '위치초기화'], run: () => { resetPlaces(); reply('서류를 처음 자리로 돌렸습니다.'); } },
     { k: ['221b', '이이일비', '이백이십일비', '베이커가', '첫화면', '처음화면', '처음으로', '시작화면', '홈화면', '전체보기', '원래대로', '리셋', '작전실', '다닫아', '모두닫아', '전부닫아', '다치워', '화면정리'], run: () => { reset(); reply('221B로 돌아왔습니다.'); } },
     { k: ['잠금풀', '잠금해제', '풀어줘', '비밀번호'], run: () => { if (!api.hasLock()) reply('잠긴 문구가 없습니다.'); else { api.openUnlock(); reply('비밀번호를 넣어 주세요. 입력은 주인님께서 직접 해 주셔야 합니다.'); } } },
@@ -854,6 +867,7 @@
     const ex = (t) => h('button', { class: 'ops-ex-chip', type: 'button', onclick: (e) => { e.stopPropagation(); caption(t, ''); runCommand([t], false); } }, t);
     const content = h('div', { class: 'ops-help' },
       h('h3', null, '상황판 (서류 8개 한꺼번에)'), h('p', null, ex('상황판 열어 줘'), ex('자리 정리')),
+      h('h3', null, '상업 자동화 수익 (예시 숫자)'), h('p', null, ex('수익 보여 줘')),
       h('h3', null, '서류 하나씩 띄우기'), h('p', null, ex('오늘 일정'), ex('할 일'), ex('생산 현황'), ex('설비'), ex('숏폼 채널'), ex('공부'), ex('생각 지도'), ex('브리핑')),
       h('h3', null, '슬랙·노션 (최근 10건)'), h('p', null, ex('슬랙 보여 줘'), ex('멘션'), ex('DM'), ex('업무요청'), ex('노션 보여 줘')),
       h('h3', null, '목록 화면의 메뉴도 이름으로'), h('p', null, ex('회사 일정'), ex('주소록'), ex('회의 요약'), ex('돈 기록'), ex('지운 것 기록'), ex('연결 현황')),
@@ -898,6 +912,7 @@
     capEl = h('p', { class: 'ops-cap', 'aria-live': 'polite' }, capHeard, capSaid);
     root.append(topHud, capEl, buildDoc());
     document.body.append(root);
+    if (window.WatsonRevenue) window.WatsonRevenue.mount(root, { core: () => coreBox, top: () => clockBottom(), onClose: () => setVeil() });
 
     document.addEventListener('keydown', onKey);
     let rt = 0;
@@ -936,7 +951,7 @@
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* 없음 */ }
   }
   function update(a) { api = a; if (built) refresh(); }
-  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _run: (t) => runCommand([t], false), _state: () => ({ listening, open: openList().map((p) => p.id), board, docView, tall, core: coreBox, pos: Object.fromEntries(openList().map((p) => [p.id, [Math.round(p.x), Math.round(p.y), +p.s.toFixed(3)]])) }) };
+  window.WatsonMap = { show, hide, update, _interpret: (t) => (api ? interpret(t) : null), _listen: () => micToggle(), _run: (t) => runCommand([t], false), _state: () => ({ revenue: !!(REV() && REV().isOpen()), listening, open: openList().map((p) => p.id), board, docView, tall, core: coreBox, pos: Object.fromEntries(openList().map((p) => [p.id, [Math.round(p.x), Math.round(p.y), +p.s.toFixed(3)]])) }) };
 
   // ---------- 모양 ----------
   function injectStyle() {
