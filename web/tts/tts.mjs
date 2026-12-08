@@ -18,7 +18,7 @@ const FILES = [
 export const TOTAL_MB = 398;
 
 let tts = null, helper = null, loading = null, backend = '', styles = new Map();
-let ctx = null, current = null, queueId = 0, speakingNow = false;
+let ctx = null, current = null, queueId = 0, speakingNow = false, busy = Promise.resolve();
 
 function loadScript(src) {
   return new Promise((ok, no) => {
@@ -112,11 +112,14 @@ export async function speak(text, { voice = 'M1', speed = 1.0, steps = 12 } = {}
   const parts = koNormalize(text).split(/(?<=[^\d\s][.!?。])\s+/).map((x) => x.trim()).filter(Boolean);
   if (!parts.length) return;
   speakingNow = true;
-  const make = (p) => t.call(p, 'ko', st, steps, speed, 0.2);
+  // 모델은 한 번에 한 문장만 만듦(2026-12-08 '튕김' 수정): 말이 연달아 오면 앞 말의 계산이 끝난 뒤 시작,
+  // 멈춘 말의 남은 문장은 만들지 않음. 겹쳐 돌리면 그래픽 메모리가 터져 탭이 다시 열릴 수 있음.
+  const make = (p) => { const run = busy.then(() => (id === queueId ? t.call(p, 'ko', st, steps, speed, 0.2) : null)); busy = run.catch(() => null); return run; };
   let next = make(parts[0]);
   for (let i = 0; i < parts.length; i++) {
-    const { wav } = await next;
-    if (id !== queueId) return;
+    const got = await next;
+    if (id !== queueId || !got) return;
+    const { wav } = got;
     next = i + 1 < parts.length ? make(parts[i + 1]) : null;
     await play(wav, t.sampleRate);
     if (id !== queueId) return;

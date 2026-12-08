@@ -823,7 +823,7 @@
     if (TTS && TTS.ready()) return Promise.resolve(TTS);
     if (!ttsLoading) {
       let last = -1;
-      ttsLoading = import('./tts/tts.mjs?v=2').then((m) => { TTS = m; return m.load((got, all, what) => {
+      ttsLoading = import('./tts/tts.mjs?v=3').then((m) => { TTS = m; return m.load((got, all, what) => {
         const pct = Math.min(100, Math.floor((got / all) * 100));
         if (say && pct !== last && (pct % 5 === 0 || pct === 100)) { last = pct; capSaid.textContent = `새 목소리 ${what} ${pct}% (${Math.round(got)}/${all}MB)`; capSync(); }
       }).then(() => m); });
@@ -863,7 +863,8 @@
   }
   const capSync = () => { if (capEl) capEl.classList.toggle('on', !!(capHeard.textContent || capSaid.textContent)); };
   function caption(heard, said) { capHeard.textContent = heard ? `“${heard}”` : ''; capSaid.textContent = said || ''; capSync(); }
-  function reply(t, talk = true) { capSaid.textContent = t; capSync(); if (talk) speak(t); }
+  let hush = false; // AI가 명령을 함께 고르면 명령 쪽 안내는 글자로만, 소리는 AI 답 하나만
+  function reply(t, talk = true) { capSaid.textContent = t; capSync(); if (talk && !hush) speak(t); }
 
   // ---------- 명령 알아듣기 ----------
   const norm = (t) => String(t || '').toLowerCase().replace(/[\s.,!?~·'"“”‘’()\-]/g, '').replace(/^(왓슨|watson|헤이|야)+/, '');
@@ -962,8 +963,8 @@
     finally { asking = false; }
     if (r.ok) { chatLog.push({ role: 'user', content: text }, { role: 'assistant', content: r.say }); if (chatLog.length > 20) chatLog.splice(0, chatLog.length - 20); }
     const cmd = r.command && aiCommandOk(r.command) ? r.command : '';
-    if (cmd) runCommand([cmd], false, true);
-    if (cmd && /브리핑/.test(cmd)) return; // 브리핑은 그 자체를 읽어 드림
+    if (cmd && /브리핑/.test(cmd)) { runCommand([cmd], false, true); return; } // 브리핑은 그 자체를 읽어 드림
+    if (cmd) { hush = true; try { runCommand([cmd], false, true); } finally { hush = false; } }
     reply(r.say || '잘 못 알아들었습니다. 다시 한번 말씀해 주시겠습니까?');
   }
   // 브리핑 읽어 주기 (2026-12-07, 자비스 쇼츠 참고): 날짜 · 아침 요약 · 바로 알림을 소리로
