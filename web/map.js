@@ -823,7 +823,7 @@
     if (TTS && TTS.ready()) return Promise.resolve(TTS);
     if (!ttsLoading) {
       let last = -1;
-      ttsLoading = import('./tts/tts.mjs?v=1').then((m) => { TTS = m; return m.load((got, all, what) => {
+      ttsLoading = import('./tts/tts.mjs?v=2').then((m) => { TTS = m; return m.load((got, all, what) => {
         const pct = Math.min(100, Math.floor((got / all) * 100));
         if (say && pct !== last && (pct % 5 === 0 || pct === 100)) { last = pct; capSaid.textContent = `새 목소리 ${what} ${pct}% (${Math.round(got)}/${all}MB)`; capSync(); }
       }).then(() => m); });

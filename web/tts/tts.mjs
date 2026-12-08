@@ -4,6 +4,8 @@
 // - 글자는 밖으로 나가지 않습니다(소리는 이 기기 안에서 만듦). 키·계정 필요 없음.
 // - 모델 라이선스: OpenRAIL-M(Supertone). 코드: MIT. 실행기: ONNX Runtime Web(MIT, tts/ort/).
 
+import { koNormalize } from './ko-norm.mjs?v=1'; // 숫자·영어 약자·기호를 한국어 읽는 말로 (2026-12-08 발음 다듬기)
+
 const REV = 'aafc6e32416a594460b32413efc49d7fe4ce6d46'; // 공식 웹 예제가 고정해 둔 판
 const HF = `https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/${REV}`;
 const CACHE = 'watson-tts-supertonic3';
@@ -103,10 +105,11 @@ export const speaking = () => speakingNow;
 export const info = () => ({ backend, ready: !!tts });
 
 // 문장 단위로 만들고 바로바로 읽음(다음 문장은 읽는 동안 미리 만듦)
-export async function speak(text, { voice = 'M1', speed = 1.0, steps = 8 } = {}) {
+// steps: 소리 다듬는 횟수. 8 → 12 로 올려 발음을 또렷하게(2026-12-08, 문장당 만드는 시간 약 1.5배)
+export async function speak(text, { voice = 'M1', speed = 1.0, steps = 12 } = {}) {
   stop();
   const id = queueId; const t = await load(); const st = await style(voice);
-  const parts = String(text).split(/(?<=[^\d\s][.!?。])\s+/).map((x) => x.trim()).filter(Boolean);
+  const parts = koNormalize(text).split(/(?<=[^\d\s][.!?。])\s+/).map((x) => x.trim()).filter(Boolean);
   if (!parts.length) return;
   speakingNow = true;
   const make = (p) => t.call(p, 'ko', st, steps, speed, 0.2);
